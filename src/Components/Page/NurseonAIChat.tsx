@@ -38,6 +38,9 @@ const NurseonAI: React.FC = () => {
   const chatBottomRef = useRef<HTMLDivElement>(null);
   const uid = localStorage.getItem('user_uid') || "mock_user_id";
 
+  // Check if limit is reached
+  const limitReached = askLimit !== null && askLimit <= 0;
+
   const fetchLimitOnly = async () => {
     try {
       const response = await fetch(`${API_BASE_URL}/api/nurseon-ai/limit-check`, {
@@ -242,7 +245,14 @@ const NurseonAI: React.FC = () => {
   const handleSearchSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanQuery = userInput.trim();
-    if (!cleanQuery || loading || (askLimit !== null && askLimit <= 0)) return;
+    
+    // Check if limit is reached
+    if (limitReached) {
+      setErrorMessage('Daily limit reached. Please try again tomorrow.');
+      return;
+    }
+    
+    if (!cleanQuery || loading) return;
 
     if (!localStorage.getItem('user_uid')) {
       setErrorMessage('User session not found. Please log in again.');
@@ -271,8 +281,13 @@ const NurseonAI: React.FC = () => {
       });
 
       if (!response.ok) {
-        const fallbackErrorText = await response.text();
-        throw new Error(fallbackErrorText || `Communication failure: Status ${response.status}`);
+        const errorData = await response.json();
+        // Check if it's a rate limit error
+        if (response.status === 429) {
+          setAskLimit(0);
+          throw new Error(errorData.detail || 'Daily limit reached. Please try again tomorrow.');
+        }
+        throw new Error(errorData.detail || `Communication failure: Status ${response.status}`);
       }
 
       const data = await response.json();
@@ -317,12 +332,13 @@ const NurseonAI: React.FC = () => {
           <button className="new-chat-action-btn" onClick={handleNewChat} disabled={loading}>
             + New Chat
           </button>
-          <div className="nurseon-ai-limit-pill">
+          <div className={`nurseon-ai-limit-pill ${limitReached ? 'limit-reached' : ''}`}>
             {askLimit !== null ? (
-              `Ask Limits: ${askLimit}/10`
+              `Ask Limits: ${askLimit}/5`
             ) : (
               <span className="limit-loading-skeleton">Updating limit...</span>
             )}
+            {limitReached && <span className="limit-warning"> Limit Reached</span>}
           </div>
         </div>
       </header>
@@ -386,13 +402,13 @@ const NurseonAI: React.FC = () => {
                   <div className="nurseon-ai-input-wrapper">
                     <input
                       type="text"
-                      placeholder="Ask anything"
+                      placeholder={limitReached ? "Limit reached. Come back tomorrow!" : "Ask anything"}
                       value={userInput}
-                      disabled={loading}
+                      disabled={loading || limitReached}
                       onChange={(e) => setUserInput(e.target.value)}
-                      className="nurseon-ai-chat-input"
+                      className={`nurseon-ai-chat-input ${limitReached ? 'limit-reached-input' : ''}`}
                     />
-                    <button type="submit" disabled={!userInput.trim() || loading} className="nurseon-ai-send-btn">
+                    <button type="submit" disabled={!userInput.trim() || loading || limitReached} className="nurseon-ai-send-btn">
                       &rarr;
                     </button>
                   </div>
@@ -427,13 +443,13 @@ const NurseonAI: React.FC = () => {
                     <div className="nurseon-ai-input-wrapper">
                       <input
                         type="text"
-                        placeholder={loading ? "Nurseon AI is processing..." : "Ask a follow-up question..."}
+                        placeholder={loading ? "Nurseon AI is processing..." : limitReached ? "Limit reached. Come back tomorrow!" : "Ask a follow-up question..."}
                         value={userInput}
-                        disabled={loading}
+                        disabled={loading || limitReached}
                         onChange={(e) => setUserInput(e.target.value)}
-                        className="nurseon-ai-chat-input"
+                        className={`nurseon-ai-chat-input ${limitReached ? 'limit-reached-input' : ''}`}
                       />
-                      <button type="submit" disabled={!userInput.trim() || loading} className="nurseon-ai-send-btn">
+                      <button type="submit" disabled={!userInput.trim() || loading || limitReached} className="nurseon-ai-send-btn">
                         {loading ? '...' : '→'}
                       </button>
                     </div>

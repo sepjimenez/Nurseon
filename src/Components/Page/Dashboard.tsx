@@ -54,7 +54,10 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
     overallBoardScore: 0,
     studyStreak: 0,
     timeSpentHours: 0,
-    dailyLimitRemaining: 5,
+    slotsRemaining: 5,
+    used: 0,
+    available: true,
+    reset_at: null,
     weaknesses: [],
     weaknessRecommendation: ''
   });

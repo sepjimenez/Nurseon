@@ -17,6 +17,7 @@ interface UsageResponse {
   total_used: number;
   max_limit: number;
   is_limit_reached: boolean;
+  reset_at?: string;
 }
 
 const Quiz: React.FC = () => {
@@ -25,6 +26,7 @@ const Quiz: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [slotsRemaining, setSlotsRemaining] = useState<number | null>(() => loadPersistedState('quiz.slotsRemaining', null));
+  const [resetAt, setResetAt] = useState<string | null>(() => loadPersistedState('quiz.resetAt', null));
   const [quizQuestions, setQuizQuestions] = useState<QuestionItem[]>(() => loadPersistedState('quiz.questions', []));
   const [selectedAnswers, setSelectedAnswers] = useState<{ [key: number]: string }>(() => loadPersistedState('quiz.selectedAnswers', {}));
   const [showResults, setShowResults] = useState<boolean>(() => loadPersistedState('quiz.showResults', false));
@@ -43,11 +45,12 @@ const Quiz: React.FC = () => {
     savePersistedState('quiz.topic', topic);
     savePersistedState('quiz.numQuestions', numQuestions);
     savePersistedState('quiz.slotsRemaining', slotsRemaining);
+    savePersistedState('quiz.resetAt', resetAt);
     savePersistedState('quiz.questions', quizQuestions);
     savePersistedState('quiz.selectedAnswers', selectedAnswers);
     savePersistedState('quiz.showResults', showResults);
     savePersistedState('quiz.isLimitReached', isLimitReached);
-  }, [topic, numQuestions, slotsRemaining, quizQuestions, selectedAnswers, showResults, isLimitReached]);
+  }, [topic, numQuestions, slotsRemaining, resetAt, quizQuestions, selectedAnswers, showResults, isLimitReached]);
 
   // ==========================================
   // FETCH CURRENT USAGE ON MOUNT
@@ -63,9 +66,13 @@ const Quiz: React.FC = () => {
         const data: UsageResponse = await response.json();
         setSlotsRemaining(data.slots_remaining);
         setIsLimitReached(data.is_limit_reached);
+        if (data.reset_at) {
+          setResetAt(data.reset_at);
+        }
 
         if (data.is_limit_reached && quizQuestions.length === 0) {
-          setErrorMessage('Quiz generation limit reached. You can try again tomorrow.\nYour daily limit will reset at midnight. Please check back tomorrow.');
+          const resetMsg = data.reset_at ? ` Please try again tomorrow at ${data.reset_at}.` : ' Please try again tomorrow.';
+          setErrorMessage(`Quiz generation limit reached.${resetMsg}`);
         }
       }
     } catch (error) {
@@ -86,7 +93,8 @@ const Quiz: React.FC = () => {
 
     // Check if limit is reached before making request
     if (limitReached) {
-      setErrorMessage('Quiz generation limit reached. You can try again tomorrow.\nYour daily limit will reset at midnight. Please check back tomorrow.');
+      const resetMsg = resetAt ? ` Please try again tomorrow at ${resetAt}.` : ' Please try again tomorrow.';
+      setErrorMessage(`Quiz generation limit reached.${resetMsg}`);
       return;
     }
 
@@ -131,7 +139,12 @@ const Quiz: React.FC = () => {
       if (data.is_limit_reached || response.status === 429) {
         setIsLimitReached(true);
         setSlotsRemaining(0);
-        setErrorMessage('Quiz generation limit reached. You can try again tomorrow.\nYour daily limit will reset at midnight. Please check back tomorrow.');
+        if (data.reset_at) {
+          setResetAt(data.reset_at);
+          setErrorMessage(`Quiz generation limit reached. Please try again tomorrow at ${data.reset_at}.`);
+        } else {
+          setErrorMessage('Quiz generation limit reached. Please try again tomorrow.');
+        }
         setQuizQuestions([]);
         setLoading(false);
         return;
@@ -206,6 +219,14 @@ const Quiz: React.FC = () => {
   // Determine if the generate button should be disabled
   const isGenerateDisabled = loading || !topic.trim() || limitReached;
 
+  // Get the display message for the limit
+  const getLimitDisplayMessage = () => {
+    if (limitReached && resetAt) {
+      return `Resets at ${resetAt}`;
+    }
+    return `${slotsRemaining !== null ? slotsRemaining : 5} / 5 Left`;
+  };
+
   // ==========================================
   // RENDER
   // ==========================================
@@ -225,7 +246,7 @@ const Quiz: React.FC = () => {
         </div>
         <div className="quiz-header-actions">
           <div className={`quiz-slots-info ${limitReached ? 'limit-reached' : ''}`}>
-            Daily Limits: <strong>{slotsRemaining !== null ? slotsRemaining : 5} / 5 Left</strong>
+            Daily Limits: <strong>{getLimitDisplayMessage()}</strong>
             {limitReached && <span className="limit-warning"> Limit Reached</span>}
           </div>
           <button 
@@ -353,7 +374,7 @@ const Quiz: React.FC = () => {
               onChange={(e) => setNumQuestions(Number(e.target.value))}
               disabled={loading || limitReached}
               className="quiz-terminal-select"
-              title={limitReached ? "Limit reached. Come back tomorrow!" : "Select number of questions"}
+              title={limitReached ? `Limit reached. Resets ${resetAt || 'tomorrow'}` : "Select number of questions"}
             >
               <option value={3}>3 Items (min)</option>
               <option value={5}>5 Items</option>
@@ -364,7 +385,7 @@ const Quiz: React.FC = () => {
 
             <input 
               type="text" 
-              placeholder={limitReached ? "Limit reached. Come back tomorrow!" : "i.e., Focus on pharmacological interventions for Type 2 Diabetes..."}
+              placeholder={limitReached ? `Limit reached. Resets ${resetAt || 'tomorrow'}` : "i.e., Focus on pharmacological interventions for Type 2 Diabetes..."}
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               disabled={loading || limitReached}
@@ -379,7 +400,6 @@ const Quiz: React.FC = () => {
               {loading ? 'Making...' : limitReached ? 'Limit Reached' : 'Make'}
             </button>
           </form>
-          {/* Removed the duplicate error message here */}
         </div>
       </div>
     </div>
