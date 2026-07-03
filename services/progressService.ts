@@ -1,6 +1,12 @@
 import { API_BASE_URL } from '../src/config/api.config';
 import { loadPersistedState, savePersistedState } from '../src/utils/persistence';
 
+export interface Weakness {
+    subject: string;
+    percent: number;
+    priority: 'critical' | 'medium' | 'low';
+}
+
 export interface UserProgress {
     quizzesAnswered: number;
     totalQuizzes: number;
@@ -14,15 +20,12 @@ export interface UserProgress {
     overallBoardScore: number;
     studyStreak: number;
     timeSpentHours: number;
-    dailyLimitRemaining?: number;
+    slotsRemaining: number;
+    used: number;
+    available: boolean;
+    reset_at: string | null;
     weaknesses: Weakness[];
     weaknessRecommendation: string;
-}
-
-export interface Weakness {
-    subject: string;
-    percent: number;
-    priority: 'critical' | 'medium' | 'low';
 }
 
 const CACHE_KEY = 'progressData';
@@ -77,7 +80,10 @@ export async function fetchUserProgress(uid: string, forceRefresh: boolean = fal
             overallBoardScore: 0,
             studyStreak: 0,
             timeSpentHours: 0,
-            dailyLimitRemaining: 5,
+            slotsRemaining: 5,
+            used: 0,
+            available: true,
+            reset_at: null,
             weaknesses: [],
             weaknessRecommendation: 'Data unavailable - complete activities to get insights'
         };
@@ -86,9 +92,10 @@ export async function fetchUserProgress(uid: string, forceRefresh: boolean = fal
 
 export async function updateCaseStudyProgress(uid: string, difficulty: string, score?: number): Promise<{
     success: boolean, 
-    dailyLimitRemaining?: number, 
+    slotsRemaining?: number, 
     caseStudyPoints?: number,
-    caseProgressPercent?: number
+    caseProgressPercent?: number,
+    reset_at?: string
 }> {
     try {
         const response = await fetch(`${API_BASE_URL}/api/progress/update-case-study`, {
@@ -112,15 +119,18 @@ export async function updateCaseStudyProgress(uid: string, difficulty: string, s
             detail: { 
                 uid,
                 caseStudyPoints: data.case_study_points,
-                caseProgressPercent: data.case_progress_percent
+                caseProgressPercent: data.case_progress_percent,
+                slotsRemaining: data.slots_remaining,
+                reset_at: data.reset_at
             }
         }));
 
         return {
             success: true,
-            dailyLimitRemaining: data.daily_limit_remaining,
+            slotsRemaining: data.slots_remaining,
             caseStudyPoints: data.case_study_points,
-            caseProgressPercent: data.case_progress_percent
+            caseProgressPercent: data.case_progress_percent,
+            reset_at: data.reset_at
         };
     } catch (error) {
         console.error('Failed to update case study progress:', error);

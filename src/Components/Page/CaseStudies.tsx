@@ -27,6 +27,7 @@ const CaseStudies: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string>('');
 
   const [slotsRemaining, setSlotsRemaining] = useState<number | null>(() => loadPersistedState('caseStudies.slotsRemaining', null));
+  const [resetAt, setResetAt] = useState<string | null>(() => loadPersistedState('caseStudies.resetAt', null));
   const [activeCase, setActiveCase] = useState<PatientCase | null>(() => loadPersistedState('caseStudies.activeCase', null));
   const [studentReply, setStudentReply] = useState<string>(() => loadPersistedState('caseStudies.studentReply', ''));
   const [evaluationResult, setEvaluationResult] = useState<CaseEvaluation | null>(() => loadPersistedState('caseStudies.evaluationResult', null));
@@ -42,10 +43,11 @@ const CaseStudies: React.FC = () => {
     savePersistedState('caseStudies.topic', topic);
     savePersistedState('caseStudies.difficulty', difficulty);
     savePersistedState('caseStudies.slotsRemaining', slotsRemaining);
+    savePersistedState('caseStudies.resetAt', resetAt);
     savePersistedState('caseStudies.activeCase', activeCase);
     savePersistedState('caseStudies.studentReply', studentReply);
     savePersistedState('caseStudies.evaluationResult', evaluationResult);
-  }, [topic, difficulty, slotsRemaining, activeCase, studentReply, evaluationResult]);
+  }, [topic, difficulty, slotsRemaining, resetAt, activeCase, studentReply, evaluationResult]);
 
   // Scroll to bottom when new content appears
   useEffect(() => {
@@ -93,12 +95,43 @@ const CaseStudies: React.FC = () => {
     }
   };
 
+  // Fetch current limit status on mount
+  const fetchLimitStatus = async () => {
+    const uid = localStorage.getItem('user_uid');
+    if (!uid) return;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/case-studies/limit-status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.slots_remaining !== undefined) {
+          setSlotsRemaining(data.slots_remaining);
+        }
+        if (data.reset_at) {
+          setResetAt(data.reset_at);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to fetch limit status:', error);
+    }
+  };
+
+  useEffect(() => {
+    fetchLimitStatus();
+  }, []);
+
   const handleGenerateCase = async (e: React.FormEvent) => {
     e.preventDefault();
 
     // Check if limit is reached
     if (limitReached) {
-      setErrorMessage('Daily limit reached. Please try again tomorrow.');
+      const resetMessage = resetAt ? ` Please try again tomorrow at ${resetAt}.` : ' Please try again tomorrow.';
+      setErrorMessage(`Daily limit reached.${resetMessage}`);
       return;
     }
 
@@ -128,7 +161,12 @@ const CaseStudies: React.FC = () => {
       // Check if limit is reached from response
       if (response.status === 429) {
         setSlotsRemaining(0);
-        setErrorMessage('Daily limit reached. Please try again tomorrow.');
+        if (data.reset_at) {
+          setResetAt(data.reset_at);
+          setErrorMessage(`Daily limit reached. Please try again tomorrow at ${data.reset_at}.`);
+        } else {
+          setErrorMessage('Daily limit reached. Please try again tomorrow.');
+        }
         setLoading(false);
         return;
       }
@@ -142,6 +180,9 @@ const CaseStudies: React.FC = () => {
       // Update slots remaining
       if (data.slots_remaining !== undefined) {
         setSlotsRemaining(data.slots_remaining);
+      }
+      if (data.reset_at) {
+        setResetAt(data.reset_at);
       }
     } catch (error: any) {
       setErrorMessage(error.message || 'An error occurred while connecting to the clinical simulator.');
@@ -212,6 +253,14 @@ const CaseStudies: React.FC = () => {
     // Don't reset slotsRemaining - it should persist
   };
 
+  // Get the display message for the limit
+  const getLimitDisplayMessage = () => {
+    if (limitReached && resetAt) {
+      return `Resets at ${resetAt}`;
+    }
+    return `${slotsRemaining !== null ? slotsRemaining : 5} / 5`;
+  };
+
   return (
     <div className="case-wrapper">
       <header className="case-action-header">
@@ -227,7 +276,7 @@ const CaseStudies: React.FC = () => {
         </div>
         <div className="case-header-actions">
           <div className={`case-slots-info ${limitReached ? 'limit-reached' : ''}`}>
-            Today's Limit: <strong>{slotsRemaining !== null ? slotsRemaining : 5} / 5</strong>
+            Daily Limit: <strong>{getLimitDisplayMessage()}</strong>
             {limitReached && <span className="limit-warning"> Limit Reached</span>}
           </div>
           <button type="button" className="case-reset-btn" onClick={handleResetSimulator}>
@@ -344,7 +393,7 @@ const CaseStudies: React.FC = () => {
           
               <input
                 type="text"
-                placeholder={limitReached ? "Limit reached. Come back tomorrow!" : "Enter a typical disease (e.g., Cataract, Sepsis, Asthma)..."}
+                placeholder={limitReached ? `Limit reached. Resets ${resetAt || 'tomorrow'}` : "Enter a typical disease (e.g., Cataract, Sepsis, Asthma)..."}
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 disabled={loading || limitReached}

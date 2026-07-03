@@ -23,7 +23,10 @@ interface FeaturesMetrics {
   overallAccuracy: number;
   studyStreak: number;
   timeSpentHours: number;
-  dailyLimitRemaining?: number;
+  slotsRemaining?: number;
+  used?: number;
+  available?: boolean;
+  reset_at?: string | null;  // Changed to allow null
   weaknesses: any[];
   weaknessRecommendation: string;
 }
@@ -64,7 +67,10 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
         overallAccuracy: 0,
         studyStreak: 0,
         timeSpentHours: 0,
-        dailyLimitRemaining: 5,
+        slotsRemaining: 5,
+        used: 0,
+        available: true,
+        reset_at: null,
         weaknesses: [],
         weaknessRecommendation: 'Complete more activities to get insights'
     };
@@ -219,6 +225,9 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                                 <span className="info-tag item-cases">Time Spent: {data.timeSpentHours.toFixed(1)}h total</span>
                                 {data.caseStudyPoints > 0 && (
                                     <span className="info-tag item-cases">Points: {data.caseStudyPoints}</span>
+                                )}
+                                {data.slotsRemaining !== undefined && data.slotsRemaining > 0 && (
+                                    <span className="info-tag item-cases">Quota: {data.slotsRemaining} remaining</span>
                                 )}
                             </div>
                         </div>

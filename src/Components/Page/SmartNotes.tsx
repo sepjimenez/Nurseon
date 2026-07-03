@@ -12,6 +12,7 @@ const SmartNotes: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [slotsRemaining, setSlotsRemaining] = useState<number | null>(() => loadPersistedState('smartNotes.slotsRemaining', null));
+  const [resetAt, setResetAt] = useState<string | null>(() => loadPersistedState('smartNotes.resetAt', null));
   const [isCachedNote, setIsCachedNote] = useState<boolean>(false);
 
   const navigate = useNavigate();
@@ -23,7 +24,38 @@ const SmartNotes: React.FC = () => {
     savePersistedState('smartNotes.instruction', instruction);
     savePersistedState('smartNotes.notes', notes);
     savePersistedState('smartNotes.slotsRemaining', slotsRemaining);
-  }, [instruction, notes, slotsRemaining]);
+    savePersistedState('smartNotes.resetAt', resetAt);
+  }, [instruction, notes, slotsRemaining, resetAt]);
+
+  // Fetch current limit status on mount
+  const fetchLimitStatus = async () => {
+    const uid = localStorage.getItem('user_uid');
+    if (!uid) return;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/smart-notes/limit-status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.slots_remaining !== undefined) {
+          setSlotsRemaining(data.slots_remaining);
+        }
+        if (data.reset_at) {
+          setResetAt(data.reset_at);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to fetch limit status:', error);
+    }
+  };
+
+  useEffect(() => {
+    fetchLimitStatus();
+  }, []);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const uploadedFile = event.target.files?.[0] ?? null;
@@ -48,7 +80,8 @@ const SmartNotes: React.FC = () => {
   const generateNotes = async () => {
     // Check if limit is reached before making request
     if (isLimitReached) {
-      setErrorMessage('Daily limit reached. Please try again tomorrow.');
+      const resetMsg = resetAt ? ` Please try again tomorrow at ${resetAt}.` : ' Please try again tomorrow.';
+      setErrorMessage(`Daily limit reached.${resetMsg}`);
       return;
     }
 
@@ -85,6 +118,10 @@ const SmartNotes: React.FC = () => {
         // Check if it's a rate limit error
         if (response.status === 429) {
           setSlotsRemaining(0);
+          if (data.reset_at) {
+            setResetAt(data.reset_at);
+            throw new Error(`Daily limit reached. Please try again tomorrow at ${data.reset_at}.`);
+          }
           throw new Error('Daily limit reached. Please try again tomorrow.');
         }
         throw new Error(data.detail || 'Failed to process the file.');
@@ -100,6 +137,10 @@ const SmartNotes: React.FC = () => {
         setSlotsRemaining(data.limit_remaining);
       }
       
+      if (data.reset_at) {
+        setResetAt(data.reset_at);
+      }
+      
       // Clear file after successful upload
       setFile(null);
       
@@ -113,6 +154,14 @@ const SmartNotes: React.FC = () => {
 
   // Determine if the upload button should be disabled
   const isUploadDisabled = loading || !file || isLimitReached;
+
+  // Get the display message for the limit
+  const getLimitDisplayMessage = () => {
+    if (isLimitReached && resetAt) {
+      return `Resets at ${resetAt}`;
+    }
+    return `${slotsRemaining !== null ? slotsRemaining : 2} / 2 Left`;
+  };
 
   return (
     <div className="smart-notes-wrapper">
@@ -132,7 +181,7 @@ const SmartNotes: React.FC = () => {
 
         <div className="smart-notes-header-actions">
           <div className={`smart-notes-slots-info ${isLimitReached ? 'limit-reached' : ''}`}>
-            Daily Limits: <strong>{slotsRemaining !== null ? slotsRemaining : 5} / 2 Left</strong>
+            Daily Limits: <strong>{getLimitDisplayMessage()}</strong>
             {isLimitReached && <span className="limit-warning"> Limit Reached</span>}
           </div>
           <button 
@@ -169,7 +218,7 @@ const SmartNotes: React.FC = () => {
             />
             {isLimitReached && (
               <p className="smart-notes-limit-message" style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px' }}>
-                You've reached your daily limit. Please try again tomorrow.
+                 You've reached your daily limit. Please try again {resetAt ? `at ${resetAt}` : 'tomorrow'}.
               </p>
             )}
           </div>
@@ -180,7 +229,7 @@ const SmartNotes: React.FC = () => {
             </label>
             <input 
               type="text" 
-              placeholder="e.g., Focus heavily on clinical diagnostics, medical management, or nursing care procedures..."
+              placeholder={isLimitReached ? `Limit reached. Resets ${resetAt || 'tomorrow'}` : "e.g., Focus heavily on clinical diagnostics, medical management, or nursing care procedures..."}
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
               className="smart-notes-form-input smart-notes-text-input"
@@ -193,7 +242,7 @@ const SmartNotes: React.FC = () => {
               onClick={generateNotes} 
               disabled={isUploadDisabled}
               className={`smart-notes-submit-btn ${isUploadDisabled ? 'disabled-state' : ''}`}
-              title={isLimitReached ? 'Daily limit reached' : (loading ? 'Processing...' : 'Upload & Process')}
+              title={isLimitReached ? `Daily limit reached. Resets ${resetAt || 'tomorrow'}` : (loading ? 'Processing...' : 'Upload & Process')}
             >
               {loading ? 'Processing...' : isLimitReached ? 'Limit Reached' : 'Upload & Process'}
             </button>

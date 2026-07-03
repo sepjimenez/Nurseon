@@ -61,11 +61,15 @@ const MockBoardExam: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [scoreReleaseInfo, setScoreReleaseInfo] = useState<string>(() => loadPersistedState('mockExam.scoreReleaseInfo', ''));
   const [slotsRemaining, setSlotsRemaining] = useState<number | null>(() => loadPersistedState('mockExam.slotsRemaining', null));
+  const [resetAt, setResetAt] = useState<string | null>(() => loadPersistedState('mockExam.resetAt', null));
   const [errorMessage, setErrorMessage] = useState<string>('');
 
   // Results Popup States
   const [showResultsPopup, setShowResultsPopup] = useState<boolean>(false);
   const [examResult, setExamResult] = useState<{ score: number; passed: boolean } | null>(null);
+
+  // Check if limit is reached
+  const limitReached = slotsRemaining !== null && slotsRemaining <= 0;
 
   useEffect(() => {
     savePersistedState('mockExam.examStatus', examStatus);
@@ -81,7 +85,37 @@ const MockBoardExam: React.FC = () => {
     savePersistedState('mockExam.flaggedItems', flaggedItems);
     savePersistedState('mockExam.scoreReleaseInfo', scoreReleaseInfo);
     savePersistedState('mockExam.slotsRemaining', slotsRemaining);
-  }, [examStatus, examId, allQuestions, currentIndex, activeTier, phaseEndTimestamp, secondsRemaining, breakSecondsRemaining, pendingIndexAfterBreak, selectedAnswers, flaggedItems, scoreReleaseInfo, slotsRemaining]);
+    savePersistedState('mockExam.resetAt', resetAt);
+  }, [examStatus, examId, allQuestions, currentIndex, activeTier, phaseEndTimestamp, secondsRemaining, breakSecondsRemaining, pendingIndexAfterBreak, selectedAnswers, flaggedItems, scoreReleaseInfo, slotsRemaining, resetAt]);
+
+  // Fetch current limit status on mount
+  const fetchLimitStatus = async () => {
+    if (!uid) return;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/mock-board-exam/limit-status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.slots_remaining !== undefined) {
+          setSlotsRemaining(data.slots_remaining);
+        }
+        if (data.reset_at) {
+          setResetAt(data.reset_at);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to fetch limit status:', error);
+    }
+  };
+
+  useEffect(() => {
+    fetchLimitStatus();
+  }, []);
 
   // Running Active Segment Countdown
   useEffect(() => {
@@ -133,6 +167,13 @@ const MockBoardExam: React.FC = () => {
   };
 
   const startUnifiedExam = async () => {
+    // Check if limit is reached
+    if (limitReached) {
+      const resetMsg = resetAt ? ` Please try again tomorrow at ${resetAt}.` : ' Please try again tomorrow.';
+      setErrorMessage(`Daily limit reached. You can take the mock exam once per day.${resetMsg}`);
+      return;
+    }
+
     setLoading(true);
     setErrorMessage('');
     try {
@@ -143,6 +184,20 @@ const MockBoardExam: React.FC = () => {
       });
       
       const data = await res.json();
+      
+      // Check if limit is reached from response
+      if (res.status === 429) {
+        setSlotsRemaining(0);
+        if (data.reset_at) {
+          setResetAt(data.reset_at);
+          setErrorMessage(`Daily limit reached. Please try again tomorrow at ${data.reset_at}.`);
+        } else {
+          setErrorMessage('Daily limit reached. Please try again tomorrow.');
+        }
+        setLoading(false);
+        return;
+      }
+      
       if (res.ok) {
         setAllQuestions(data.questions);
         setExamId(data.exam_id);
@@ -157,6 +212,10 @@ const MockBoardExam: React.FC = () => {
           setSlotsRemaining(data.limit_remaining);
         } else if (data.slots_remaining !== undefined) {
           setSlotsRemaining(data.slots_remaining);
+        }
+        
+        if (data.reset_at) {
+          setResetAt(data.reset_at);
         }
         
         setExamStatus('running');
@@ -327,6 +386,7 @@ const MockBoardExam: React.FC = () => {
         setFlaggedItems({});
         setScoreReleaseInfo('');
         setSlotsRemaining(null);
+        setResetAt(null);
         setErrorMessage('');
         
         Object.keys(localStorage).forEach(key => {
@@ -364,6 +424,14 @@ const MockBoardExam: React.FC = () => {
     return false;
   };
 
+  // Get the display message for the limit
+  const getLimitDisplayMessage = () => {
+    if (limitReached && resetAt) {
+      return `Resets at ${resetAt}`;
+    }
+    return `${slotsRemaining !== null ? slotsRemaining : 1} / 1`;
+  };
+
   if (examStatus === 'selection') {
     return (
       <div className="exam-selection-viewport">
@@ -391,7 +459,8 @@ const MockBoardExam: React.FC = () => {
             </span>
             
             <p className="exam-slots-count-meta" style={{ marginTop: '15px', color: '#94a3b8' }}>
-              Attempts Remaining Today: <strong>{slotsRemaining !== null ? slotsRemaining : 5} / 5</strong>
+              Attempts Remaining Today: <strong>{getLimitDisplayMessage()}</strong>
+              {limitReached && <span style={{ color: '#ef4444', marginLeft: '8px' }}> Limit Reached</span>}
             </p>
             
             <p className="exam-simple-notice">
@@ -399,11 +468,11 @@ const MockBoardExam: React.FC = () => {
             </p>
             
              <button 
-               className="start-exam-action-btn" 
+               className={`start-exam-action-btn ${limitReached ? 'disabled-state' : ''}`}
                onClick={startUnifiedExam}
-               disabled={loading}
+               disabled={loading || limitReached}
              >
-               {loading ? 'Launching...' : 'Launch Comprehensive Board'}
+               {loading ? 'Launching...' : limitReached ? 'Limit Reached' : 'Launch Comprehensive Board'}
              </button>
           </div>
         </div>
@@ -491,9 +560,14 @@ const MockBoardExam: React.FC = () => {
           &larr; Back to Dashboard
         </button>
       </header>
-      {slotsRemaining !== null && slotsRemaining <= 1 && (
+      {slotsRemaining !== null && slotsRemaining <= 1 && !limitReached && (
         <div className="limit-info-banner">
-          ⚠️ Daily Limit: Only {slotsRemaining} attempt remaining today.
+           Daily Limit: Only {slotsRemaining} attempt remaining today.
+        </div>
+      )}
+      {limitReached && (
+        <div className="limit-info-banner limit-reached-banner">
+           Daily limit reached. {resetAt ? `Resets at ${resetAt}` : 'Please try again tomorrow.'}
         </div>
       )}
       <header className="board-exam-meta-header">
