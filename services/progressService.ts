@@ -143,16 +143,33 @@ export async function updateQuizProgress(uid: string, score: number, questionsAn
         const response = await fetch(`${API_BASE_URL}/api/progress/update-quiz`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ uid, score, questions_answered: questionsAnswered })
+            body: JSON.stringify({ 
+                uid, 
+                score, 
+                questions_answered: questionsAnswered 
+            })
         });
 
         if (!response.ok) {
-            throw new Error(`API error: ${response.status}`);
+            const errorData = await response.json();
+            console.error('Quiz progress update failed:', errorData);
+            throw new Error(errorData.detail || `API error: ${response.status}`);
         }
 
+        const data = await response.json();
+        console.log('Quiz progress updated:', data);
+
+        // Invalidate cache so next fetch gets fresh data
         invalidateProgressCache();
+        
+        // Dispatch refresh event
         window.dispatchEvent(new CustomEvent('refresh-progress', {
             detail: { uid }
+        }));
+
+        // Also dispatch quiz-generated event for dashboard
+        window.dispatchEvent(new CustomEvent('quiz-generated', {
+            detail: { uid, score, questions_answered: questionsAnswered }
         }));
 
         return true;

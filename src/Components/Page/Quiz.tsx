@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import '../../Styles/PagesStyle/Quiz.css';
 import { loadPersistedState, savePersistedState } from '../../utils/persistence';
 import { API_BASE_URL } from '../../config/api.config';
+import { updateQuizProgress } from '../../../services/progressService';
 
 interface QuestionItem {
   question: string;
@@ -195,6 +196,32 @@ const Quiz: React.FC = () => {
   const scoreInfo = showResults ? calculateScore() : null;
 
   // ==========================================
+  // HANDLE SHOW RESULTS (SUBMIT)
+  // ==========================================
+
+  const handleShowResults = async () => {
+    const uid = localStorage.getItem('user_uid');
+    if (!uid) {
+      setErrorMessage('User session not found. Please log in again.');
+      return;
+    }
+
+    // Calculate score
+    const { correctCount, percentage } = calculateScore();
+    
+    // Update progress in backend
+    try {
+      await updateQuizProgress(uid, percentage, quizQuestions.length);
+      console.log('Quiz progress updated:', { correctCount, percentage, total: quizQuestions.length });
+    } catch (error) {
+      console.error('Failed to update quiz progress:', error);
+    }
+
+    // Show results
+    setShowResults(true);
+  };
+
+  // ==========================================
   // RESET SESSION
   // ==========================================
 
@@ -356,7 +383,7 @@ const Quiz: React.FC = () => {
 
               {!showResults && (
                 <button 
-                  onClick={() => setShowResults(true)}
+                  onClick={handleShowResults}
                   disabled={Object.keys(selectedAnswers).length < quizQuestions.length}
                   className="quiz-terminal-send-btn"
                   style={{ width: '100%', marginTop: '12px' }}
