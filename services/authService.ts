@@ -149,6 +149,7 @@ class AuthService {
     this.currentUser = user;
     localStorage.setItem('auth_token', token);
     localStorage.setItem('user_data', JSON.stringify(user));
+    localStorage.setItem('user_uid', user.uid);
   }
 
   // Clear session
@@ -157,6 +158,7 @@ class AuthService {
     this.currentUser = null;
     localStorage.removeItem('auth_token');
     localStorage.removeItem('user_data');
+    localStorage.removeItem('user_uid');
   }
 
   // Get current user

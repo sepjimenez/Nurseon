@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, signInWithPopup } from 'firebase/auth';
 import { auth, googleProvider } from '../../firebase.config'; 
+import { authService } from '../../../services/authService';
 
 import '../../Styles/PagesStyle/LandingPage.css';
 import Footer from '../../Components/Footer';
@@ -96,17 +97,30 @@ export default function LandingPage() {
                     setFormType('login');
                     setPassword('');
                     setConfirmPassword('');
+                    setLoading(false);
+                    return;
                 } else {
+                    // Store user data
+                    const userData = {
+                        uid: backendData.uid,
+                        email: backendData.email || '',
+                        username: nameToRegister || email.split('@')[0] || 'User'
+                    };
+                    
+                    // Set session using authService
+                    authService.setSession(idToken, userData);
                     localStorage.setItem('user_uid', backendData.uid);
+                    
+                    // Navigate to dashboard
                     navigate('/dashboard');
+                    return;
                 }
             } else {
-                throw new Error(backendData.detail || "Error.");
+                throw new Error(backendData.detail || "Authentication failed.");
             }
         } catch (err: any) {
             setStatusType('error');
-            setStatusMessage(err.message || "Error.");
-        } finally {
+            setStatusMessage(err.message || "Authentication error.");
             setLoading(false);
         }
     };
@@ -132,7 +146,7 @@ export default function LandingPage() {
 
         if (password !== confirmPassword) {
             setStatusType('error');
-            setStatusMessage("Password do not match.");
+            setStatusMessage("Passwords do not match.");
             return;
         }
 
@@ -155,13 +169,23 @@ export default function LandingPage() {
         try {
             const result = await signInWithPopup(auth, googleProvider);
             const idToken = await result.user.getIdToken();
-            await sendTokenToBackend(idToken, mode, result.user.displayName || '');
+            const displayName = result.user.displayName || result.user.email?.split('@')[0] || 'User';
+            await sendTokenToBackend(idToken, mode, displayName);
         } catch (err: any) {
             setStatusType('error');
             setStatusMessage(getFriendlyErrorMessage(err));
             setLoading(false);
         }
     };
+
+    // Check if already authenticated
+    React.useEffect(() => {
+        const token = localStorage.getItem('auth_token');
+        const userUid = localStorage.getItem('user_uid');
+        if (token && userUid) {
+            navigate('/dashboard');
+        }
+    }, []);
 
     return (
         <div className="landing-page-container">
@@ -245,9 +269,9 @@ export default function LandingPage() {
                             
                             {statusMessage && (
                                 <p style={{ 
-                                    color: '#721c24', 
-                                    backgroundColor: '#f8d7da',
-                                    border: '1px solid #f5c6cb',
+                                    color: statusType === 'success' ? '#155724' : '#721c24', 
+                                    backgroundColor: statusType === 'success' ? '#d4edda' : '#f8d7da',
+                                    border: `1px solid ${statusType === 'success' ? '#c3e6cb' : '#f5c6cb'}`,
                                     padding: '12px',
                                     borderRadius: '6px',
                                     fontSize: '13px', 
