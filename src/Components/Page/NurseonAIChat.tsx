@@ -18,6 +18,14 @@ interface ChatSessionItem {
   messages?: MessageLog[]; 
 }
 
+interface LimitCheckResponse {
+  status: string;
+  limit_remaining: number;
+  available: boolean;
+  used: number;
+  reset_at: string | null;
+}
+
 const NurseonAI: React.FC = () => {
   const [messages, setMessages] = useState<MessageLog[]>(() => loadPersistedState('nurseonAI.messages', []));
   const [userInput, setUserInput] = useState<string>(() => loadPersistedState('nurseonAI.userInput', ''));
@@ -25,6 +33,7 @@ const NurseonAI: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [askLimit, setAskLimit] = useState<number | null>(() => loadPersistedState('nurseonAI.askLimit', null));
+  const [resetAt, setResetAt] = useState<string | null>(() => loadPersistedState('nurseonAI.resetAt', null));
   
   const [historySessions, setHistorySessions] = useState<ChatSessionItem[]>(() => loadPersistedState('nurseonAI.historySessions', []));
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(() => loadPersistedState('nurseonAI.currentSessionId', null));
@@ -49,9 +58,12 @@ const NurseonAI: React.FC = () => {
         body: JSON.stringify({ uid })
       });
       if (!response.ok) return;
-      const data = await response.json();
+      const data: LimitCheckResponse = await response.json();
       if (data && data.limit_remaining !== undefined) {
         setAskLimit(data.limit_remaining);
+      }
+      if (data.reset_at) {
+        setResetAt(data.reset_at);
       }
     } catch (err) {
       console.error("Failed loading ask limit metrics:", err);
@@ -76,9 +88,10 @@ const NurseonAI: React.FC = () => {
     savePersistedState('nurseonAI.userInput', userInput);
     savePersistedState('nurseonAI.hasQueried', hasQueried);
     savePersistedState('nurseonAI.askLimit', askLimit);
+    savePersistedState('nurseonAI.resetAt', resetAt);
     savePersistedState('nurseonAI.historySessions', historySessions);
     savePersistedState('nurseonAI.currentSessionId', currentSessionId);
-  }, [messages, userInput, hasQueried, askLimit, historySessions, currentSessionId]);
+  }, [messages, userInput, hasQueried, askLimit, resetAt, historySessions, currentSessionId]);
 
   useEffect(() => {
     fetchLimitOnly();
@@ -248,7 +261,8 @@ const NurseonAI: React.FC = () => {
     
     // Check if limit is reached
     if (limitReached) {
-      setErrorMessage('Daily limit reached. Please try again tomorrow.');
+      const resetMsg = resetAt ? ` You can try again at ${resetAt}.` : ' Please try again later.';
+      setErrorMessage(`AI Chat limit reached.${resetMsg}`);
       return;
     }
     
@@ -285,7 +299,11 @@ const NurseonAI: React.FC = () => {
         // Check if it's a rate limit error
         if (response.status === 429) {
           setAskLimit(0);
-          throw new Error(errorData.detail || 'Daily limit reached. Please try again tomorrow.');
+          if (errorData.reset_at) {
+            setResetAt(errorData.reset_at);
+            throw new Error(`AI Chat limit reached. You can try again at ${errorData.reset_at}.`);
+          }
+          throw new Error('AI Chat limit reached. Please try again later.');
         }
         throw new Error(errorData.detail || `Communication failure: Status ${response.status}`);
       }
@@ -294,12 +312,21 @@ const NurseonAI: React.FC = () => {
       setMessages([...updatedHistoryState, { role: 'model', parts: data.reply }]);
       if (data.session_id) setCurrentSessionId(data.session_id);
       if (data.limit_remaining !== undefined) setAskLimit(data.limit_remaining);
+      if (data.reset_at) setResetAt(data.reset_at);
       await fetchHistoryList();
     } catch (error: any) {
       parseFriendlyError(error);
     } finally {
       setLoading(false);
     }
+  };
+
+  // Get the display message for the limit
+  const getLimitDisplayMessage = () => {
+    if (limitReached && resetAt) {
+      return `Resets at ${resetAt}`;
+    }
+    return `${askLimit !== null ? askLimit : 5} / 5`;
   };
 
   const sortedSessions = [...historySessions].sort((a, b) => {
@@ -334,11 +361,11 @@ const NurseonAI: React.FC = () => {
           </button>
           <div className={`nurseon-ai-limit-pill ${limitReached ? 'limit-reached' : ''}`}>
             {askLimit !== null ? (
-              `Ask Limits: ${askLimit}/5`
+              `Ask Limits: ${getLimitDisplayMessage()}`
             ) : (
               <span className="limit-loading-skeleton">Updating limit...</span>
             )}
-            {limitReached && <span className="limit-warning"> Limit Reached</span>}
+            {limitReached && <span className="limit-warning"> ⚠️ Limit Reached</span>}
           </div>
         </div>
       </header>
@@ -402,7 +429,7 @@ const NurseonAI: React.FC = () => {
                   <div className="nurseon-ai-input-wrapper">
                     <input
                       type="text"
-                      placeholder={limitReached ? "Limit reached. Come back tomorrow!" : "Ask anything"}
+                      placeholder={limitReached ? `Limit reached. Resets ${resetAt || 'later'}` : "Ask anything"}
                       value={userInput}
                       disabled={loading || limitReached}
                       onChange={(e) => setUserInput(e.target.value)}
@@ -443,7 +470,7 @@ const NurseonAI: React.FC = () => {
                     <div className="nurseon-ai-input-wrapper">
                       <input
                         type="text"
-                        placeholder={loading ? "Nurseon AI is processing..." : limitReached ? "Limit reached. Come back tomorrow!" : "Ask a follow-up question..."}
+                        placeholder={loading ? "Nurseon AI is processing..." : limitReached ? `Limit reached. Resets ${resetAt || 'later'}` : "Ask a follow-up question..."}
                         value={userInput}
                         disabled={loading || limitReached}
                         onChange={(e) => setUserInput(e.target.value)}

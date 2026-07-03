@@ -5,6 +5,14 @@ import '../../Styles/PagesStyle/SmartNotes.css';
 import { loadPersistedState, savePersistedState } from '../../utils/persistence';
 import { API_BASE_URL } from '../../config/api.config';
 
+interface LimitStatusResponse {
+  status: string;
+  slots_remaining: number;
+  used: number;
+  available: boolean;
+  reset_at: string | null;
+}
+
 const SmartNotes: React.FC = () => {
   const [file, setFile] = useState<File | null>(null);
   const [instruction, setInstruction] = useState<string>(() => loadPersistedState('smartNotes.instruction', ''));
@@ -40,7 +48,7 @@ const SmartNotes: React.FC = () => {
       });
 
       if (response.ok) {
-        const data = await response.json();
+        const data: LimitStatusResponse = await response.json();
         if (data.slots_remaining !== undefined) {
           setSlotsRemaining(data.slots_remaining);
         }
@@ -80,8 +88,8 @@ const SmartNotes: React.FC = () => {
   const generateNotes = async () => {
     // Check if limit is reached before making request
     if (isLimitReached) {
-      const resetMsg = resetAt ? ` Please try again tomorrow at ${resetAt}.` : ' Please try again tomorrow.';
-      setErrorMessage(`Daily limit reached.${resetMsg}`);
+      const resetMsg = resetAt ? ` You can try again at ${resetAt}.` : ' Please try again later.';
+      setErrorMessage(`Smart Notes limit reached.${resetMsg}`);
       return;
     }
 
@@ -120,9 +128,9 @@ const SmartNotes: React.FC = () => {
           setSlotsRemaining(0);
           if (data.reset_at) {
             setResetAt(data.reset_at);
-            throw new Error(`Daily limit reached. Please try again tomorrow at ${data.reset_at}.`);
+            throw new Error(`Smart Notes limit reached. You can try again at ${data.reset_at}.`);
           }
-          throw new Error('Daily limit reached. Please try again tomorrow.');
+          throw new Error('Smart Notes limit reached. Please try again later.');
         }
         throw new Error(data.detail || 'Failed to process the file.');
       }
@@ -182,7 +190,7 @@ const SmartNotes: React.FC = () => {
         <div className="smart-notes-header-actions">
           <div className={`smart-notes-slots-info ${isLimitReached ? 'limit-reached' : ''}`}>
             Daily Limits: <strong>{getLimitDisplayMessage()}</strong>
-            {isLimitReached && <span className="limit-warning"> Limit Reached</span>}
+            {isLimitReached && <span className="limit-warning"> ⚠️ Limit Reached</span>}
           </div>
           <button 
             type="button" 
@@ -218,7 +226,7 @@ const SmartNotes: React.FC = () => {
             />
             {isLimitReached && (
               <p className="smart-notes-limit-message" style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px' }}>
-                 You've reached your daily limit. Please try again {resetAt ? `at ${resetAt}` : 'tomorrow'}.
+                ⚠️ You've reached your daily limit. Please try again {resetAt ? `at ${resetAt}` : 'later'}.
               </p>
             )}
           </div>
@@ -229,7 +237,7 @@ const SmartNotes: React.FC = () => {
             </label>
             <input 
               type="text" 
-              placeholder={isLimitReached ? `Limit reached. Resets ${resetAt || 'tomorrow'}` : "e.g., Focus heavily on clinical diagnostics, medical management, or nursing care procedures..."}
+              placeholder={isLimitReached ? `Limit reached. Resets ${resetAt || 'later'}` : "e.g., Focus heavily on clinical diagnostics, medical management, or nursing care procedures..."}
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
               className="smart-notes-form-input smart-notes-text-input"
@@ -242,7 +250,7 @@ const SmartNotes: React.FC = () => {
               onClick={generateNotes} 
               disabled={isUploadDisabled}
               className={`smart-notes-submit-btn ${isUploadDisabled ? 'disabled-state' : ''}`}
-              title={isLimitReached ? `Daily limit reached. Resets ${resetAt || 'tomorrow'}` : (loading ? 'Processing...' : 'Upload & Process')}
+              title={isLimitReached ? `Daily limit reached. Resets ${resetAt || 'later'}` : (loading ? 'Processing...' : 'Upload & Process')}
             >
               {loading ? 'Processing...' : isLimitReached ? 'Limit Reached' : 'Upload & Process'}
             </button>
