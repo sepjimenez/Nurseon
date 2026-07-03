@@ -8,6 +8,7 @@ import Quiz from './Quiz';
 import CaseStudy from './CaseStudies';
 import NurseonAI from './NurseonAIChat';
 import MockBoardExam from './MockBoardExam';
+import Profile from './Profile'; // Import Profile component
 
 // Progress service & utility imports
 import { fetchUserProgress, UserProgress, invalidateProgressCache } from '../../../services/progressService';
@@ -189,6 +190,13 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
         return <NurseonAI />;
       case 'mock-board-exam':
         return <MockBoardExam />;
+      case 'profile':
+        return <Profile />;
+      case 'progress':
+        // You can add a Progress component here if you have one
+        return <NurseonFeatures metrics={metrics} loading={loadingMetrics} onRefresh={(uid) => fetchProgress(uid, true)} />;
+      case 'insights':
+        return <NurseonFeatures metrics={metrics} loading={loadingMetrics} onRefresh={(uid) => fetchProgress(uid, true)} />;
       default:
         return (
           <NurseonFeatures 
