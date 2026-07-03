@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import QuizItIcon from '../assets/quiz-it-icon.png';
@@ -22,26 +22,45 @@ interface FeaturesMetrics {
   overallAccuracy: number;
   studyStreak: number;
   timeSpentHours: number;
+  caseStudyPoints?: number;
 }
 
 interface NurseonFeaturesProps {
   metrics?: FeaturesMetrics;
   loading?: boolean;
+  onRefresh?: (uid: string) => void;
 }
 
-const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading }) => {
+const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onRefresh }) => {
     const navigate = useNavigate();
+
+    // Listen for progress refresh events
+    useEffect(() => {
+      const handleRefreshProgress = (event: Event) => {
+        const customEvent = event as CustomEvent;
+        if (onRefresh && customEvent.detail?.uid) {
+          onRefresh(customEvent.detail.uid);
+        }
+      };
+      
+      window.addEventListener('refresh-progress', handleRefreshProgress);
+      
+      return () => {
+        window.removeEventListener('refresh-progress', handleRefreshProgress);
+      };
+    }, [onRefresh]);
 
     const data = metrics || {
         quizzesAnswered: 0,
-        totalQuizzes: 50,
+        totalQuizzes: 20,
         caseStudiesCompleted: 0,
-        totalCaseStudies: 20,
+        totalCaseStudies: 5,
         mockExamsTaken: 0,
-        totalMockExams: 5,
+        totalMockExams: 1,
         overallAccuracy: 0,
         studyStreak: 0,
-        timeSpentHours: 0
+        timeSpentHours: 0,
+        caseStudyPoints: 0
     };
 
     const quizPercent = Math.min(100, Math.round((data.quizzesAnswered / Math.max(1, data.totalQuizzes)) * 100));
@@ -69,7 +88,7 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading }) =
                         <div className="card-content-wrapper">
                             <h1 className="card-title">Read Documents</h1>
                             <p className="card-description">Build nursing foundation</p>
-                            <span className="card-stat-counter">30 Documents Available</span>
+                            <span className="card-stat-counter">36 Documents Available</span>
                         </div>
                     </div>
 
@@ -80,7 +99,7 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading }) =
                         <div className="card-content-wrapper">
                             <h1 className="card-title">Smart Notes</h1>
                             <p className="card-description">Study smarter, not harder</p>
-                            <span className="card-stat-counter">200 Summaries</span>
+                            <span className="card-stat-counter">Summarize Notes</span>
                         </div>
                     </div>
 
@@ -102,7 +121,12 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading }) =
                         <div className="card-content-wrapper">
                             <h1 className="card-title">Case Studies</h1>
                             <p className="card-description">Test clinical interventions</p>
-                            <span className="card-stat-counter">{data.totalCaseStudies} Cases</span>
+                            <span className="card-stat-counter">
+                                {data.caseStudiesCompleted} / {data.totalCaseStudies} Cases
+                                {data.caseStudyPoints !== undefined && data.caseStudyPoints > 0 && 
+                                    ` • ${data.caseStudyPoints} pts`
+                                }
+                            </span>
                         </div>
                     </div>
 
@@ -126,7 +150,9 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading }) =
                         <div className="card-content-wrapper">
                             <h1 className="card-title">Mock Board Exam</h1>
                             <p className="card-description">PNLE Preparation</p>
-                            <span className="card-stat-counter">Target Pass: 75%</span>
+                            <span className="card-stat-counter">
+                                {data.mockExamsTaken} / {data.totalMockExams} Taken
+                            </span>
                         </div>
                     </div>
 
@@ -187,7 +213,7 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading }) =
                             <div className="taken-info">
                                 <span className="info-tag item-quizzes">Overall Accuracy: {data.overallAccuracy}%</span>
                                 <span className="info-tag item-docs">Study Streak: {data.studyStreak} Days</span>
-                                <span className="info-tag item-cases">Time Spent: {data.timeSpentHours}h total</span>
+                                <span className="info-tag item-cases">Time Spent: {data.timeSpentHours.toFixed(1)}h total</span>
                             </div>
                         </div>
                     </div>
@@ -202,7 +228,8 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading }) =
                         </div>
                         <div className="weakness-content">
                             <p className="weakness-summary">
-                                Based on your last {data.mockExamsTaken} mock exams, your accuracy drops on safety and infection control prioritization queries.
+                                Based on your last {data.mockExamsTaken} mock exams and {data.caseStudiesCompleted} case studies, 
+                                your accuracy on safety and infection control prioritization queries needs improvement.
                             </p>
                             <ul className="weakness-details-list">
                                 <li className="weakness-item">
