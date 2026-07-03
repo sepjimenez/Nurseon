@@ -41,16 +41,6 @@ const formatTimer = (totalSeconds: number) => {
 const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
   const navigate = useNavigate();
 
-  // Check authentication on mount
-  useEffect(() => {
-    const token = localStorage.getItem('auth_token');
-    const userUid = localStorage.getItem('user_uid');
-    
-    if (!token || !userUid) {
-      navigate('/');
-    }
-  }, []);
-
   // STATE: Metrics matching the comprehensive UserProgress interface
   const [metrics, setMetrics] = useState<UserProgress>({
     quizzesAnswered: 0,
