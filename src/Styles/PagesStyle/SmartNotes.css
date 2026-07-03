@@ -445,3 +445,96 @@
         gap: 0;
     }
 }
+
+/* Limit reached styling */
+.smart-notes-slots-info.limit-reached {
+    color: #ef4444;
+    background-color: rgba(239, 68, 68, 0.1);
+}
+
+.smart-notes-slots-info .limit-warning {
+    font-weight: 700;
+    margin-left: 4px;
+}
+
+.smart-notes-badge-limit {
+    background-color: rgba(239, 68, 68, 0.15);
+    color: #ef4444;
+}
+
+.smart-notes-limit-message {
+    color: #ef4444;
+    font-size: 12px;
+    margin-top: 4px;
+    font-weight: 500;
+}
+
+/* Disabled file input styling when limit reached */
+.smart-notes-file-input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.smart-notes-file-input:disabled::file-selector-button {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Disabled text input styling when limit reached */
+.smart-notes-text-input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Enhanced disabled button styling */
+.smart-notes-submit-btn.disabled-state,
+.smart-notes-submit-btn:disabled,
+.smart-notes-submit-btn.disabled-state:hover,
+.smart-notes-submit-btn:disabled:hover {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background-color: var(--nav-hover-bg, #f3f4f6) !important;
+    color: var(--text-nav, #94a3b8) !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+.dark .smart-notes-submit-btn.disabled-state,
+[data-theme='dark'] .smart-notes-submit-btn.disabled-state,
+.dark .smart-notes-submit-btn:disabled,
+[data-theme='dark'] .smart-notes-submit-btn:disabled,
+.dark .smart-notes-submit-btn.disabled-state:hover,
+[data-theme='dark'] .smart-notes-submit-btn.disabled-state:hover {
+    background-color: rgba(255, 255, 255, 0.04) !important;
+    color: rgba(255, 255, 255, 0.2) !important;
+}
+
+/* Fade in animation for notes */
+.smart-notes-fade-in {
+    animation: smartNotesFadeIn 0.5s ease-in-out;
+}
+
+@keyframes smartNotesFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Responsive adjustments for limit message */
+@media (max-width: 768px) {
+    .smart-notes-slots-info.limit-reached {
+        font-size: 11px;
+    }
+}
+
+@media (max-width: 480px) {
+    .smart-notes-slots-info.limit-reached {
+        font-size: 10px;
+        padding: 4px 8px;
+    }
+}

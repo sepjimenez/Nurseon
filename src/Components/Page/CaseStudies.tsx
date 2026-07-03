@@ -34,6 +34,9 @@ const CaseStudies: React.FC = () => {
   const navigate = useNavigate();
   const terminalEndRef = useRef<HTMLDivElement | null>(null);
 
+  // Check if limit is reached
+  const limitReached = slotsRemaining !== null && slotsRemaining <= 0;
+
   // Persist state changes
   useEffect(() => {
     savePersistedState('caseStudies.topic', topic);
@@ -52,46 +55,53 @@ const CaseStudies: React.FC = () => {
   }, [activeCase, evaluating, evaluationResult]);
 
   // Update progress in the backend
-const updateProgress = async (uid: string, difficulty: string, score: number) => {
+  const updateProgress = async (uid: string, difficulty: string, score: number) => {
     try {
-        const response = await fetch(`${API_BASE_URL}/api/progress/update-case-study`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
-                uid, 
-                difficulty, 
-                score 
-            }),
-        });
+      const response = await fetch(`${API_BASE_URL}/api/progress/update-case-study`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          uid, 
+          difficulty, 
+          score 
+        }),
+      });
 
-        if (!response.ok) {
-            const errorData = await response.json();
-            console.error('Failed to update progress:', errorData);
-            return false;
-        }
-
-        const data = await response.json();
-        console.log('Progress updated:', data);
-        
-        // Update daily limit remaining if returned
-        if (data.daily_limit_remaining !== undefined) {
-            setSlotsRemaining(data.daily_limit_remaining);
-        }
-        
-        // Dispatch event to refresh dashboard
-        window.dispatchEvent(new CustomEvent('refresh-progress', {
-            detail: { uid }
-        }));
-        
-        return true;
-    } catch (error) {
-        console.error('Error updating progress:', error);
+      if (!response.ok) {
+        const errorData = await response.json();
+        console.error('Failed to update progress:', errorData);
         return false;
+      }
+
+      const data = await response.json();
+      console.log('Progress updated:', data);
+      
+      // Update daily limit remaining if returned
+      if (data.daily_limit_remaining !== undefined) {
+        setSlotsRemaining(data.daily_limit_remaining);
+      }
+      
+      // Dispatch event to refresh dashboard
+      window.dispatchEvent(new CustomEvent('refresh-progress', {
+        detail: { uid }
+      }));
+      
+      return true;
+    } catch (error) {
+      console.error('Error updating progress:', error);
+      return false;
     }
-};
+  };
 
   const handleGenerateCase = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Check if limit is reached
+    if (limitReached) {
+      setErrorMessage('Daily limit reached. Please try again tomorrow.');
+      return;
+    }
+
     if (!topic.trim() || loading) return;
 
     const uid = localStorage.getItem('user_uid');
@@ -114,6 +124,15 @@ const updateProgress = async (uid: string, difficulty: string, score: number) =>
       });
 
       const data = await response.json();
+
+      // Check if limit is reached from response
+      if (response.status === 429) {
+        setSlotsRemaining(0);
+        setErrorMessage('Daily limit reached. Please try again tomorrow.');
+        setLoading(false);
+        return;
+      }
+
       if (!response.ok) {
         throw new Error(data.detail || 'Failed to generate patient scenario.');
       }
@@ -152,7 +171,7 @@ const updateProgress = async (uid: string, difficulty: string, score: number) =>
           uid,
           patient_scenario: `${activeCase.context} - Complaint: ${activeCase.patient_complaint}`,
           student_response: studentReply,
-          difficulty: difficulty, // Pass difficulty for progress tracking
+          difficulty: difficulty,
         }),
       });
 
@@ -207,9 +226,10 @@ const updateProgress = async (uid: string, difficulty: string, score: number) =>
           <p className="case-section-subheading">Make a case and share your interventions.</p>
         </div>
         <div className="case-header-actions">
-          <div className="case-slots-info">
+          <div className={`case-slots-info ${limitReached ? 'limit-reached' : ''}`}>
             Today's Limit: <strong>{slotsRemaining !== null ? slotsRemaining : 5} / 5</strong>
-        </div>
+            {limitReached && <span className="limit-warning"> ⚠️ Limit Reached</span>}
+          </div>
           <button type="button" className="case-reset-btn" onClick={handleResetSimulator}>
             Reset
           </button>
@@ -231,7 +251,7 @@ const updateProgress = async (uid: string, difficulty: string, score: number) =>
             </div>
           )}
 
-          {!activeCase && !loading && (
+          {!activeCase && !loading && !errorMessage && (
             <div className="case-terminal-placeholder">
               Put yourself in a real scenario where a patient needs your care and support.
             </div>
@@ -313,9 +333,9 @@ const updateProgress = async (uid: string, difficulty: string, score: number) =>
               <select
                 value={difficulty}
                 onChange={(e) => setDifficulty(e.target.value)}
-                disabled={loading}
+                disabled={loading || limitReached}
                 className="case-terminal-select"
-                title="Select difficulty"
+                title={limitReached ? "Limit reached. Come back tomorrow!" : "Select difficulty"}
               >
                 <option value="Easy">Easy</option>
                 <option value="Standard">Standard</option>
@@ -324,19 +344,19 @@ const updateProgress = async (uid: string, difficulty: string, score: number) =>
           
               <input
                 type="text"
-                placeholder="Enter a typical disease (e.g., Cataract, Sepsis, Asthma)..."
+                placeholder={limitReached ? "Limit reached. Come back tomorrow!" : "Enter a typical disease (e.g., Cataract, Sepsis, Asthma)..."}
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
-                disabled={loading}
+                disabled={loading || limitReached}
                 className="case-terminal-input"
               />
               
               <button
                 type="submit"
-                disabled={loading || !topic.trim()}
-                className="case-terminal-send-btn"
+                disabled={loading || !topic.trim() || limitReached}
+                className={`case-terminal-send-btn ${(loading || !topic.trim() || limitReached) ? 'disabled-state' : ''}`}
               >
-                {loading ? 'Finding Patient...' : 'Find'}
+                {loading ? 'Finding Patient...' : limitReached ? 'Limit Reached' : 'Find'}
               </button>
             </form>
           ) : (

@@ -12,7 +12,6 @@ import ProgressIcon from '../assets/progress-icon.png';
 
 import '../Styles/NurseonFeatures.css';
 
-// Updated interface to include dailyLimitRemaining
 interface FeaturesMetrics {
   quizzesAnswered: number;
   totalQuizzes: number;
@@ -24,13 +23,13 @@ interface FeaturesMetrics {
   studyStreak: number;
   timeSpentHours: number;
   caseStudyPoints?: number;
-  dailyLimitRemaining?: number; // Add this field
+  dailyLimitRemaining?: number;
 }
 
 interface NurseonFeaturesProps {
   metrics?: FeaturesMetrics;
   loading?: boolean;
-  onRefresh?: (uid: string) => void; // Add refresh callback
+  onRefresh?: (uid: string) => void;
 }
 
 const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onRefresh }) => {
@@ -52,19 +51,18 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
         };
     }, [onRefresh]);
 
-    // Default data with correct totals
     const data = metrics || {
         quizzesAnswered: 0,
-        totalQuizzes: 50, // Changed from 20 to 50 to match backend
+        totalQuizzes: 50,
         caseStudiesCompleted: 0,
-        totalCaseStudies: 20, // Changed from 5 to 20 to match backend
+        totalCaseStudies: 20,
         mockExamsTaken: 0,
-        totalMockExams: 5, // Changed from 1 to 5 to match backend
+        totalMockExams: 5,
         overallAccuracy: 0,
         studyStreak: 0,
         timeSpentHours: 0,
         caseStudyPoints: 0,
-        dailyLimitRemaining: 5 // Default daily limit
+        dailyLimitRemaining: 5
     };
 
     const quizPercent = Math.min(100, Math.round((data.quizzesAnswered / Math.max(1, data.totalQuizzes)) * 100));
@@ -123,15 +121,15 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                             <img src={CaseStudiesIcon} className="card-icon" alt="Case Studies Icon" />
                         </div>
                         <div className="card-content-wrapper">
-                            <h1 className="card-title">Case Studies</h1>
+                            <h1 className="card-title">Generate Test Cases</h1>
                             <p className="card-description">Test clinical interventions</p>
                             <span className="card-stat-counter">
-                                {data.caseStudiesCompleted} / {data.totalCaseStudies} Cases
+                                {data.caseStudyPoints !== undefined && data.caseStudyPoints > 0 ? 
+                                    `${data.caseStudyPoints} Points Gained` : 
+                                    'Start practicing'
+                                }
                                 {data.dailyLimitRemaining !== undefined && data.dailyLimitRemaining !== null && 
                                     ` • Today: ${data.dailyLimitRemaining}/5 left`
-                                }
-                                {data.caseStudyPoints !== undefined && data.caseStudyPoints > 0 && 
-                                    ` • ${data.caseStudyPoints} pts`
                                 }
                             </span>
                         </div>
@@ -192,12 +190,12 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                                 
                                 <div className="metric-row">
                                     <div className="metric-info">
-                                        <span className="metric-label">Case Studies Completed</span>
+                                        <span className="metric-label">Case Studies Progress</span>
                                         <div className="metric-data-group">
                                             <span className="metric-counter">
-                                                {data.caseStudiesCompleted} / {data.totalCaseStudies} Cases
-                                                {data.dailyLimitRemaining !== undefined && data.dailyLimitRemaining !== null && 
-                                                    ` (${data.dailyLimitRemaining}/5 today)`
+                                                {data.caseStudyPoints !== undefined && data.caseStudyPoints > 0 ? 
+                                                    `${data.caseStudyPoints} Points Gained` : 
+                                                    'No cases completed yet'
                                                 }
                                             </span>
                                             <span className="metric-percentage">{casePercent}%</span>
