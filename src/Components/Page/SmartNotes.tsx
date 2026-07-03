@@ -16,6 +16,9 @@ const SmartNotes: React.FC = () => {
 
   const navigate = useNavigate();
 
+  // Check if limit is reached (0 slots remaining)
+  const isLimitReached = slotsRemaining !== null && slotsRemaining <= 0;
+
   useEffect(() => {
     savePersistedState('smartNotes.instruction', instruction);
     savePersistedState('smartNotes.notes', notes);
@@ -28,21 +31,31 @@ const SmartNotes: React.FC = () => {
     setErrorMessage('');
   };
 
-const handleResetSession = () => {
-  if (notes) {
-    if (!window.confirm('Are you sure you want to reset? This will clear your generated notes.')) {
-      return;
+  const handleResetSession = () => {
+    if (notes) {
+      if (!window.confirm('Are you sure you want to reset? This will clear your generated notes.')) {
+        return;
+      }
     }
-  }
-  setInstruction('');
-  setNotes('');
-  setErrorMessage('');
-  setFile(null);
-  setIsCachedNote(false);
-};
+    setInstruction('');
+    setNotes('');
+    setErrorMessage('');
+    setFile(null);
+    setIsCachedNote(false);
+    // Note: We don't reset slotsRemaining as it's a daily limit
+  };
 
   const generateNotes = async () => {
-    if (!file) return;
+    // Check if limit is reached before making request
+    if (isLimitReached) {
+      setErrorMessage('Daily limit reached. Please try again tomorrow.');
+      return;
+    }
+
+    if (!file) {
+      setErrorMessage('Please select a file to upload.');
+      return;
+    }
 
     const uid = localStorage.getItem('user_uid');
     if (!uid) {
@@ -69,15 +82,27 @@ const handleResetSession = () => {
       const data = await response.json();
 
       if (!response.ok) {
+        // Check if it's a rate limit error
+        if (response.status === 429) {
+          setSlotsRemaining(0);
+          throw new Error('Daily limit reached. Please try again tomorrow.');
+        }
         throw new Error(data.detail || 'Failed to process the file.');
       }
 
       setNotes(data.summary || '');
       setIsCachedNote(!!data.is_cached);
       
+      // Update slots remaining from response
       if (data.slots_remaining !== undefined) {
         setSlotsRemaining(data.slots_remaining);
+      } else if (data.limit_remaining !== undefined) {
+        setSlotsRemaining(data.limit_remaining);
       }
+      
+      // Clear file after successful upload
+      setFile(null);
+      
     } catch (error: any) {
       console.error('Processing error:', error);
       setErrorMessage(error?.message || 'An unexpected server communication fault occurred.');
@@ -85,6 +110,9 @@ const handleResetSession = () => {
       setLoading(false);
     }
   };
+
+  // Determine if the upload button should be disabled
+  const isUploadDisabled = loading || !file || isLimitReached;
 
   return (
     <div className="smart-notes-wrapper">
@@ -103,8 +131,9 @@ const handleResetSession = () => {
         </div>
 
         <div className="smart-notes-header-actions">
-          <div className="smart-notes-slots-info">
-            Daily Limits: <strong>{slotsRemaining !== null ? slotsRemaining : 5} / 5 Left</strong>
+          <div className={`smart-notes-slots-info ${isLimitReached ? 'limit-reached' : ''}`}>
+            Daily Limits: <strong>{slotsRemaining !== null ? slotsRemaining : 5} / 2 Left</strong>
+            {isLimitReached && <span className="limit-warning"> Limit Reached</span>}
           </div>
           <button 
             type="button" 
@@ -121,7 +150,9 @@ const handleResetSession = () => {
       <div className="smart-notes-form-card">
         <div className="smart-notes-card-header">
           <h1 className="smart-notes-card-title">Documents and Images Summarizer</h1>
-          <span className="smart-notes-badge smart-notes-badge-upload">Upload</span>
+          <span className={`smart-notes-badge ${isLimitReached ? 'smart-notes-badge-limit' : 'smart-notes-badge-upload'}`}>
+            {isLimitReached ? 'Limit Reached' : 'Upload'}
+          </span>
         </div>
         
         <div className="smart-notes-form">
@@ -134,8 +165,13 @@ const handleResetSession = () => {
               accept=".pdf, .png, .jpg, .jpeg, .jfif"
               onChange={handleFileChange}
               className="smart-notes-form-input smart-notes-file-input"
-              disabled={loading}
+              disabled={loading || isLimitReached}
             />
+            {isLimitReached && (
+              <p className="smart-notes-limit-message" style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px' }}>
+                You've reached your daily limit. Please try again tomorrow.
+              </p>
+            )}
           </div>
 
           <div className="smart-notes-input-group">
@@ -148,17 +184,18 @@ const handleResetSession = () => {
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
               className="smart-notes-form-input smart-notes-text-input"
-              disabled={loading}
+              disabled={loading || isLimitReached}
             />
           </div>
 
           <div className="smart-notes-submit-row">
             <button 
               onClick={generateNotes} 
-              disabled={loading || !file}
-              className={`smart-notes-submit-btn ${(loading || !file) ? 'disabled-state' : ''}`}
+              disabled={isUploadDisabled}
+              className={`smart-notes-submit-btn ${isUploadDisabled ? 'disabled-state' : ''}`}
+              title={isLimitReached ? 'Daily limit reached' : (loading ? 'Processing...' : 'Upload & Process')}
             >
-              {loading ? 'Processing...' : 'Upload & Process'}
+              {loading ? 'Processing...' : isLimitReached ? 'Limit Reached' : 'Upload & Process'}
             </button>
           </div>
         </div>

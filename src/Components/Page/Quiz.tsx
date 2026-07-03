@@ -32,6 +32,9 @@ const Quiz: React.FC = () => {
 
   const navigate = useNavigate();
 
+  // Check if limit is reached
+  const limitReached = slotsRemaining !== null && slotsRemaining <= 0;
+
   // ==========================================
   // PERSISTENCE
   // ==========================================
@@ -81,6 +84,12 @@ const Quiz: React.FC = () => {
   const handleGenerateQuiz = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    // Check if limit is reached before making request
+    if (limitReached) {
+      setErrorMessage('Quiz generation limit reached. You can try again tomorrow.\nYour daily limit will reset at midnight. Please check back tomorrow.');
+      return;
+    }
+
     if (!topic.trim() || loading) return;
 
     if (quizQuestions.length > 0 && !showResults) {
@@ -113,12 +122,15 @@ const Quiz: React.FC = () => {
 
       const data = await response.json();
 
+      // Update slots remaining from response
       if (data.slots_remaining !== undefined) {
         setSlotsRemaining(data.slots_remaining);
       }
 
-      if (data.is_limit_reached) {
+      // Check if limit is reached from response
+      if (data.is_limit_reached || response.status === 429) {
         setIsLimitReached(true);
+        setSlotsRemaining(0);
         setErrorMessage('Quiz generation limit reached. You can try again tomorrow.\nYour daily limit will reset at midnight. Please check back tomorrow.');
         setQuizQuestions([]);
         setLoading(false);
@@ -191,6 +203,9 @@ const Quiz: React.FC = () => {
     fetchCurrentUsage();
   };
 
+  // Determine if the generate button should be disabled
+  const isGenerateDisabled = loading || !topic.trim() || limitReached;
+
   // ==========================================
   // RENDER
   // ==========================================
@@ -209,8 +224,9 @@ const Quiz: React.FC = () => {
           <p className="quiz-section-subheading">Generate your quiz instantly.</p>
         </div>
         <div className="quiz-header-actions">
-          <div className="quiz-slots-info">
-            Daily Limits: <strong>{slotsRemaining !== null ? slotsRemaining : 0} / 5 Left</strong>
+          <div className={`quiz-slots-info ${limitReached ? 'limit-reached' : ''}`}>
+            Daily Limits: <strong>{slotsRemaining !== null ? slotsRemaining : 5} / 5 Left</strong>
+            {limitReached && <span className="limit-warning"> Limit Reached</span>}
           </div>
           <button 
             type="button" 
@@ -335,9 +351,9 @@ const Quiz: React.FC = () => {
             <select
               value={numQuestions}
               onChange={(e) => setNumQuestions(Number(e.target.value))}
-              disabled={loading || isLimitReached}
+              disabled={loading || limitReached}
               className="quiz-terminal-select"
-              title="Select number of questions"
+              title={limitReached ? "Limit reached. Come back tomorrow!" : "Select number of questions"}
             >
               <option value={3}>3 Items (min)</option>
               <option value={5}>5 Items</option>
@@ -348,20 +364,22 @@ const Quiz: React.FC = () => {
 
             <input 
               type="text" 
-              placeholder={isLimitReached ? "Limit reached. Come back tomorrow!" : "i.e., Focus on pharmacological interventions for Type 2 Diabetes..."}
+              placeholder={limitReached ? "Limit reached. Come back tomorrow!" : "i.e., Focus on pharmacological interventions for Type 2 Diabetes..."}
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
-              disabled={loading || isLimitReached}
-              className="quiz-terminal-input"
+              disabled={loading || limitReached}
+              className={`quiz-terminal-input ${limitReached ? 'limit-reached-input' : ''}`}
             />
             <button 
               type="submit"
-              disabled={loading || !topic.trim() || isLimitReached}
-              className="quiz-terminal-send-btn"
+              disabled={isGenerateDisabled}
+              className={`quiz-terminal-send-btn ${isGenerateDisabled ? 'disabled-state' : ''}`}
+              title={limitReached ? 'Daily limit reached' : (loading ? 'Generating...' : 'Generate quiz')}
             >
-              {loading ? 'Making...' : isLimitReached ? 'Limit Reached' : 'Make'}
+              {loading ? 'Making...' : limitReached ? 'Limit Reached' : 'Make'}
             </button>
           </form>
+          {/* Removed the duplicate error message here */}
         </div>
       </div>
     </div>
