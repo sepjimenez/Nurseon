@@ -1,13 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { reactCompilerPreset } from '@vitejs/plugin-react';
-import babel from '@rolldown/plugin-babel';
 
 export default defineConfig({
   plugins: [
     react(),
-    babel({
-      presets: [reactCompilerPreset()]
-    })
-  ]
+  ],
+  server: {
+    port: 5173,
+  },
+  // Ensure env variables are properly loaded
+  envPrefix: 'VITE_',
 });
