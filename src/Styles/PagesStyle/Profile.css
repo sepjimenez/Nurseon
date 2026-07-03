@@ -270,12 +270,12 @@
 }
 
 .btn-primary {
-    background: #3b82f6;
+    background: #091c3a;
     color: white;
 }
 
 .btn-primary:hover:not(:disabled) {
-    background: #2563eb;
+    background: #5889f3;
     transform: translateY(-1px);
 }
 
@@ -300,12 +300,12 @@
 }
 
 .btn-danger {
-    background: #ef4444;
+    background: #580d0d;
     color: white;
 }
 
 .btn-danger:hover:not(:disabled) {
-    background: #dc2626;
+    background: #f35151;
 }
 
 .btn-danger-outline {

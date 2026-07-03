@@ -342,7 +342,7 @@ const Profile: React.FC = () => {
 
         <div className="profile-card profile-card-danger">
           <h3>Danger Zone</h3>
-          <p>Once you delete your account, there is no going back. Please be certain.</p>
+          <p>Once you delete your account, you cannot login this account again.</p>
           <button className="btn btn-danger-outline" disabled>
             Delete Account
           </button>

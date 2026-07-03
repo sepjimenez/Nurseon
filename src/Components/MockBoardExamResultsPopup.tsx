@@ -63,7 +63,6 @@ export const MockBoardExamResultsPopup: React.FC<ResultsPopupProps> = ({
                 
                 {passed ? (
                     <>
-                        <div className="results-celebration">🎉</div>
                         <h2 className="results-title">Congratulations!</h2>
                         <p className="results-message">
                             You passed your Mock Board Examination!
