@@ -29,23 +29,37 @@ const Sidebar: React.FC<SidebarProps> = ({ mockExamSidebarInfo }) => {
     const location = useLocation();
     const navigate = useNavigate();
     const [examStatus, setExamStatus] = useState<typeof mockExamSidebarInfo>(mockExamSidebarInfo);
+    const [username, setUsername] = useState<string>('Account');
 
     useEffect(() => {
         setExamStatus(mockExamSidebarInfo);
+        
+        // Get username from localStorage
+        const userData = localStorage.getItem('user_data');
+        if (userData) {
+            try {
+                const user = JSON.parse(userData);
+                if (user.username) {
+                    setUsername(user.username);
+                }
+            } catch {
+                // Use default
+            }
+        }
     }, [mockExamSidebarInfo]);
 
     const getStatusColor = () => {
         if (!examStatus) return '#6b7280';
         switch (examStatus.status) {
             case 'available':
-                return '#10b981'; // Green
+                return '#10b981';
             case 'running':
             case 'break':
-                return '#3b82f6'; // Blue
+                return '#3b82f6';
             case 'locked':
-                return '#ef4444'; // Red
+                return '#ef4444';
             case 'completed':
-                return '#6b7280'; // Gray
+                return '#6b7280';
             default:
                 return '#6b7280';
         }
@@ -67,6 +81,10 @@ const Sidebar: React.FC<SidebarProps> = ({ mockExamSidebarInfo }) => {
             default:
                 return 'Unknown';
         }
+    };
+
+    const handleProfileClick = () => {
+        navigate('/profile');
     };
 
     return (
@@ -139,15 +157,20 @@ const Sidebar: React.FC<SidebarProps> = ({ mockExamSidebarInfo }) => {
             </div>
 
             <div className="profile-container">
-                <div className="nav-icon-box profile-box">
+                <button 
+                    type="button"
+                    className="nav-icon-box profile-box"
+                    onClick={handleProfileClick}
+                    style={{ width: '100%', textAlign: 'left' }}
+                >
                     <div className="profile-group">
                         <img src={Profile} className="profile-avatar" alt="Profile" />
                         <div className="profile-details">
-                            <span className="profile-name">Account</span>
+                            <span className="profile-name">{username}</span>
                             <span className="profile-subtitle">View Profile</span>
                         </div>
                     </div>
-                </div>
+                </button>
             </div>
         </div>
     );

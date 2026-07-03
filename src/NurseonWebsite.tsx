@@ -4,7 +4,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 import LandingPage from './Components/Page/LandingPage';
 import NurseonDashboard from './Components/Page/Dashboard';
-
+import Profile from './Components/Page/Profile';  // Add this import
 
 import './Styles/theme.css';
 
@@ -26,7 +26,7 @@ createRoot(rootElement).render(
         <Route path="/case-studies" element={<NurseonDashboard view="case-studies" />} />
         <Route path="/nurseon-ai" element={<NurseonDashboard view="nurseon-ai" />} />
         <Route path="/mock-board-exam" element={<NurseonDashboard view="mock-board-exam" />} />
-        
+        <Route path="/profile" element={<Profile />} />  {/* Add this route */}
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
