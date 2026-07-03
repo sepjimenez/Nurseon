@@ -15,15 +15,17 @@ import '../Styles/NurseonFeatures.css';
 interface FeaturesMetrics {
   quizzesAnswered: number;
   totalQuizzes: number;
-  caseStudiesCompleted: number;
-  totalCaseStudies: number;
+  caseStudyPoints: number;
+  maxCaseStudyPoints: number;
+  caseProgressPercent: number;
   mockExamsTaken: number;
   totalMockExams: number;
   overallAccuracy: number;
   studyStreak: number;
   timeSpentHours: number;
-  caseStudyPoints?: number;
   dailyLimitRemaining?: number;
+  weaknesses: any[];
+  weaknessRecommendation: string;
 }
 
 interface NurseonFeaturesProps {
@@ -54,19 +56,21 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
     const data = metrics || {
         quizzesAnswered: 0,
         totalQuizzes: 50,
-        caseStudiesCompleted: 0,
-        totalCaseStudies: 20,
+        caseStudyPoints: 0,
+        maxCaseStudyPoints: 100,
+        caseProgressPercent: 0,
         mockExamsTaken: 0,
         totalMockExams: 5,
         overallAccuracy: 0,
         studyStreak: 0,
         timeSpentHours: 0,
-        caseStudyPoints: 0,
-        dailyLimitRemaining: 5
+        dailyLimitRemaining: 5,
+        weaknesses: [],
+        weaknessRecommendation: 'Complete more activities to get insights'
     };
 
     const quizPercent = Math.min(100, Math.round((data.quizzesAnswered / Math.max(1, data.totalQuizzes)) * 100));
-    const casePercent = Math.min(100, Math.round((data.caseStudiesCompleted / Math.max(1, data.totalCaseStudies)) * 100));
+    const casePercent = data.caseProgressPercent || 0;
     const mockPercent = Math.min(100, Math.round((data.mockExamsTaken / Math.max(1, data.totalMockExams)) * 100));
 
     if (loading) {
@@ -123,15 +127,7 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                         <div className="card-content-wrapper">
                             <h1 className="card-title">Case Study</h1>
                             <p className="card-description">Test clinical interventions</p>
-                            <span className="card-stat-counter">
-                                {data.caseStudyPoints !== undefined && data.caseStudyPoints > 0 ? 
-                                    `${data.caseStudyPoints} Points Gained` : 
-                                    'Start practicing'
-                                }
-                                {data.dailyLimitRemaining !== undefined && data.dailyLimitRemaining !== null && 
-                                    ` • Today: ${data.dailyLimitRemaining}/5 left`
-                                }
-                            </span>
+                            <span className="card-stat-counter">Practice Clinical Cases</span>
                         </div>
                     </div>
 
@@ -193,10 +189,7 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                                         <span className="metric-label">Case Studies Progress</span>
                                         <div className="metric-data-group">
                                             <span className="metric-counter">
-                                                {data.caseStudyPoints !== undefined && data.caseStudyPoints > 0 ? 
-                                                    `${data.caseStudyPoints} Points Gained` : 
-                                                    'No cases completed yet'
-                                                }
+                                                {data.caseStudyPoints} / {data.maxCaseStudyPoints} Points
                                             </span>
                                             <span className="metric-percentage">{casePercent}%</span>
                                         </div>
@@ -224,7 +217,7 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                                 <span className="info-tag item-quizzes">Overall Accuracy: {data.overallAccuracy}%</span>
                                 <span className="info-tag item-docs">Study Streak: {data.studyStreak} Days</span>
                                 <span className="info-tag item-cases">Time Spent: {data.timeSpentHours.toFixed(1)}h total</span>
-                                {data.caseStudyPoints !== undefined && data.caseStudyPoints > 0 && (
+                                {data.caseStudyPoints > 0 && (
                                     <span className="info-tag item-cases">Points: {data.caseStudyPoints}</span>
                                 )}
                             </div>
@@ -241,7 +234,7 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                         </div>
                         <div className="weakness-content">
                             <p className="weakness-summary">
-                                Based on your last {data.mockExamsTaken} mock exams and {data.caseStudiesCompleted} case studies, 
+                                Based on your last {data.mockExamsTaken} mock exams and {data.caseStudyPoints} case study points, 
                                 your accuracy on safety and infection control prioritization queries needs improvement.
                             </p>
                             <ul className="weakness-details-list">

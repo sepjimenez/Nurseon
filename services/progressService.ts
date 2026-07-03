@@ -4,8 +4,9 @@ import { loadPersistedState, savePersistedState } from '../src/utils/persistence
 export interface UserProgress {
     quizzesAnswered: number;
     totalQuizzes: number;
-    caseStudiesCompleted: number;
-    totalCaseStudies: number;
+    caseStudyPoints: number;
+    maxCaseStudyPoints: number;
+    caseProgressPercent: number;
     mockExamsTaken: number;
     totalMockExams: number;
     overallAccuracy: number;
@@ -13,8 +14,7 @@ export interface UserProgress {
     overallBoardScore: number;
     studyStreak: number;
     timeSpentHours: number;
-    caseStudyPoints?: number;
-    dailyLimitRemaining?: number;  // Add this
+    dailyLimitRemaining?: number;
     weaknesses: Weakness[];
     weaknessRecommendation: string;
 }
@@ -67,8 +67,9 @@ export async function fetchUserProgress(uid: string, forceRefresh: boolean = fal
         return {
             quizzesAnswered: 0,
             totalQuizzes: 50,
-            caseStudiesCompleted: 0,
-            totalCaseStudies: 20,
+            caseStudyPoints: 0,
+            maxCaseStudyPoints: 100,
+            caseProgressPercent: 0,
             mockExamsTaken: 0,
             totalMockExams: 5,
             overallAccuracy: 0,
@@ -76,7 +77,6 @@ export async function fetchUserProgress(uid: string, forceRefresh: boolean = fal
             overallBoardScore: 0,
             studyStreak: 0,
             timeSpentHours: 0,
-            caseStudyPoints: 0,
             dailyLimitRemaining: 5,
             weaknesses: [],
             weaknessRecommendation: 'Data unavailable - complete activities to get insights'
@@ -84,7 +84,12 @@ export async function fetchUserProgress(uid: string, forceRefresh: boolean = fal
     }
 }
 
-export async function updateCaseStudyProgress(uid: string, difficulty: string, score?: number): Promise<{success: boolean, dailyLimitRemaining?: number}> {
+export async function updateCaseStudyProgress(uid: string, difficulty: string, score?: number): Promise<{
+    success: boolean, 
+    dailyLimitRemaining?: number, 
+    caseStudyPoints?: number,
+    caseProgressPercent?: number
+}> {
     try {
         const response = await fetch(`${API_BASE_URL}/api/progress/update-case-study`, {
             method: 'POST',
@@ -102,14 +107,20 @@ export async function updateCaseStudyProgress(uid: string, difficulty: string, s
         // Invalidate cache so next fetch gets fresh data
         invalidateProgressCache();
         
-        // Dispatch refresh event
+        // Dispatch refresh event with complete data
         window.dispatchEvent(new CustomEvent('refresh-progress', {
-            detail: { uid }
+            detail: { 
+                uid,
+                caseStudyPoints: data.case_study_points,
+                caseProgressPercent: data.case_progress_percent
+            }
         }));
 
         return {
             success: true,
-            dailyLimitRemaining: data.daily_limit_remaining
+            dailyLimitRemaining: data.daily_limit_remaining,
+            caseStudyPoints: data.case_study_points,
+            caseProgressPercent: data.case_progress_percent
         };
     } catch (error) {
         console.error('Failed to update case study progress:', error);
