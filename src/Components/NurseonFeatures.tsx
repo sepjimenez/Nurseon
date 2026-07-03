@@ -121,7 +121,7 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                             <img src={CaseStudiesIcon} className="card-icon" alt="Case Studies Icon" />
                         </div>
                         <div className="card-content-wrapper">
-                            <h1 className="card-title">Generate Test Cases</h1>
+                            <h1 className="card-title">Case Study</h1>
                             <p className="card-description">Test clinical interventions</p>
                             <span className="card-stat-counter">
                                 {data.caseStudyPoints !== undefined && data.caseStudyPoints > 0 ? 

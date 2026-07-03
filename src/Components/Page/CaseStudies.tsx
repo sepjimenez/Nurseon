@@ -364,7 +364,7 @@ const CaseStudies: React.FC = () => {
               <form onSubmit={handleSendResponse} className="case-input-form-row">
                 <input
                   type="text"
-                  placeholder="Tell your patient..."
+                  placeholder="What to do?..."
                   value={studentReply}
                   onChange={(e) => setStudentReply(e.target.value)}
                   disabled={evaluating}
