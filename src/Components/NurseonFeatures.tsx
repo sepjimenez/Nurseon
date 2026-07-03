@@ -26,8 +26,13 @@ interface FeaturesMetrics {
   slotsRemaining?: number;
   used?: number;
   available?: boolean;
-  reset_at?: string | null;  // Changed to allow null
-  weaknesses: any[];
+  reset_at?: string | null;
+  weaknesses: Array<{
+    subject: string;
+    percent: number;
+    priority: 'critical' | 'medium' | 'low';
+    count?: number;
+  }>;
   weaknessRecommendation: string;
 }
 
@@ -72,12 +77,32 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
         available: true,
         reset_at: null,
         weaknesses: [],
-        weaknessRecommendation: 'Complete more activities to get insights'
+        weaknessRecommendation: 'Complete more activities to get personalized insights'
     };
 
     const quizPercent = Math.min(100, Math.round((data.quizzesAnswered / Math.max(1, data.totalQuizzes)) * 100));
     const casePercent = data.caseProgressPercent || 0;
     const mockPercent = Math.min(100, Math.round((data.mockExamsTaken / Math.max(1, data.totalMockExams)) * 100));
+
+    // Get priority badge class
+    const getPriorityBadgeClass = (priority: string) => {
+        switch(priority) {
+            case 'critical': return 'critical';
+            case 'medium': return 'medium';
+            case 'low': return 'low';
+            default: return 'low';
+        }
+    };
+
+    // Get priority display text
+    const getPriorityText = (priority: string) => {
+        switch(priority) {
+            case 'critical': return 'HIGH PRIORITY';
+            case 'medium': return 'MEDIUM PRIORITY';
+            case 'low': return 'LOW PRIORITY';
+            default: return 'LOW PRIORITY';
+        }
+    };
 
     if (loading) {
         return (
@@ -242,23 +267,45 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                             <h1 className="card-title">Weakness Analysis</h1>
                         </div>
                         <div className="weakness-content">
-                            <p className="weakness-summary">
-                                Based on your last {data.mockExamsTaken} mock exams and {data.caseStudyPoints} case study points, 
-                                your accuracy on safety and infection control prioritization queries needs improvement.
-                            </p>
-                            <ul className="weakness-details-list">
-                                <li className="weakness-item">
-                                    <span className="weakness-subject">Pharmacology & Parenteral Therapies</span>
-                                    <span className="weakness-badge critical">High Priority</span>
-                                </li>
-                                <li className="weakness-item">
-                                    <span className="weakness-subject">Fluid & Electrolyte Imbalances</span>
-                                    <span className="weakness-badge medium">Medium Priority</span>
-                                </li>
-                            </ul>
-                            <div className="weakness-action-tip">
-                                <strong>Recommended Next Step:</strong> Review the custom smart notes generated for <em>Dosage Calculations</em> before your next mock exam run.
-                            </div>
+                            {data.weaknesses && data.weaknesses.length > 0 ? (
+                                <>
+                                    <p className="weakness-summary">
+                                        Based on your {data.mockExamsTaken} mock exam(s) and {data.caseStudyPoints} case study points, 
+                                        here are your areas for improvement:
+                                    </p>
+                                    <ul className="weakness-details-list">
+                                        {data.weaknesses.map((weakness, index) => (
+                                            <li key={index} className="weakness-item">
+                                                <span className="weakness-subject">{weakness.subject}</span>
+                                                <span className={`weakness-badge ${getPriorityBadgeClass(weakness.priority)}`}>
+                                                    {getPriorityText(weakness.priority)}
+                                                </span>
+                                                <span className="weakness-percent">{weakness.percent}% of mistakes</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                    {data.weaknessRecommendation && (
+                                        <div className="weakness-action-tip">
+                                            <strong>Recommended Next Step:</strong> {data.weaknessRecommendation}
+                                        </div>
+                                    )}
+                                </>
+                            ) : (
+                                <div className="weakness-empty-state">
+                                    <p className="weakness-summary">
+                                        {data.mockExamsTaken === 0 && data.caseStudyPoints === 0 ? (
+                                            'Complete your first mock exam or case study to generate personalized insights.'
+                                        ) : data.mockExamsTaken === 0 ? (
+                                            'Complete a mock exam to analyze your weak areas. Your case study performance is being tracked.'
+                                        ) : (
+                                            'Complete more activities to generate detailed weakness analysis.'
+                                        )}
+                                    </p>
+                                    <p className="weakness-encouragement">
+                                        Keep studying! Every attempt brings you closer to your goals. 🎯
+                                    </p>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>

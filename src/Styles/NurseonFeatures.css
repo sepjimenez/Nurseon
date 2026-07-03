@@ -286,3 +286,148 @@
         gap: 12px;
     }
 }
+/* Weakness Analysis - Dynamic Styles */
+.weakness-content {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.weakness-summary {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-body, #4b5563);
+    margin: 0 0 8px 0;
+}
+
+.weakness-details-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.weakness-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--nav-hover-bg, #f3f4f6);
+    border-radius: 8px;
+    flex-wrap: wrap;
+}
+
+.dark .weakness-item,
+[data-theme='dark'] .weakness-item {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.weakness-subject {
+    font-weight: 600;
+    color: var(--text-heading, #111827);
+    flex: 1;
+    min-width: 120px;
+}
+
+.weakness-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.weakness-badge.critical {
+    background: rgba(239, 68, 68, 0.15);
+    color: #ef4444;
+}
+
+.weakness-badge.medium {
+    background: rgba(245, 158, 11, 0.15);
+    color: #f59e0b;
+}
+
+.weakness-badge.low {
+    background: rgba(107, 114, 128, 0.15);
+    color: #6b7280;
+}
+
+.weakness-percent {
+    font-size: 12px;
+    color: var(--text-nav, #6b7280);
+    font-weight: 500;
+}
+
+.weakness-action-tip {
+    margin-top: 4px;
+    padding: 12px 16px;
+    background: rgba(59, 130, 246, 0.08);
+    border-left: 3px solid #3b82f6;
+    border-radius: 4px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-body, #4b5563);
+}
+
+.dark .weakness-action-tip,
+[data-theme='dark'] .weakness-action-tip {
+    background: rgba(59, 130, 246, 0.06);
+    color: #cbd5e1;
+}
+
+.weakness-action-tip strong {
+    color: var(--text-heading, #111827);
+}
+
+.dark .weakness-action-tip strong,
+[data-theme='dark'] .weakness-action-tip strong {
+    color: #e2e8f0;
+}
+
+.weakness-empty-state {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px 0;
+}
+
+.weakness-encouragement {
+    font-size: 14px;
+    color: var(--text-nav, #6b7280);
+    font-style: italic;
+    text-align: center;
+    padding: 12px;
+    background: rgba(16, 185, 129, 0.05);
+    border-radius: 8px;
+}
+
+.dark .weakness-encouragement,
+[data-theme='dark'] .weakness-encouragement {
+    background: rgba(16, 185, 129, 0.03);
+    color: #94a3b8;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .weakness-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+    
+    .weakness-subject {
+        min-width: unset;
+        width: 100%;
+    }
+    
+    .weakness-badge {
+        align-self: flex-start;
+    }
+    
+    .weakness-percent {
+        align-self: flex-start;
+    }
+}
