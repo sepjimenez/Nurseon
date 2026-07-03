@@ -542,7 +542,7 @@ const MockBoardExam: React.FC = () => {
 
             <p className="exam-slots-count-meta" style={{ marginTop: '15px', color: '#94a3b8' }}>
               Attempts Remaining: <strong>{getLimitDisplayMessage()}</strong>
-              {isLimitReached && <span style={{ color: '#ef4444', marginLeft: '8px' }}> ⚠️ Limit Reached</span>}
+              {isLimitReached && <span style={{ color: '#ef4444', marginLeft: '8px' }}> Limit Reached</span>}
             </p>
 
             <p className="exam-simple-notice">
@@ -660,7 +660,7 @@ const MockBoardExam: React.FC = () => {
 
       {isLimitReached && (
         <div className="limit-info-banner limit-reached-banner">
-          ⚠️ Limit reached. {examSession.reset_at ? `Resets at ${examSession.reset_at}` : 'Please try again later.'}
+           Limit reached. {examSession.reset_at ? `Resets at ${examSession.reset_at}` : 'Please try again later.'}
         </div>
       )}
 
