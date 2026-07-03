@@ -11,7 +11,7 @@ interface PatientCase {
   context: string;
 }
 
-interface CaseEvaluation {
+interface CaseEvaluation {  
   score_percentage: number;
   clinical_rating: string;
   professional_critique: string;
@@ -52,37 +52,43 @@ const CaseStudies: React.FC = () => {
   }, [activeCase, evaluating, evaluationResult]);
 
   // Update progress in the backend
-  const updateProgress = async (uid: string, difficulty: string, score: number) => {
+const updateProgress = async (uid: string, difficulty: string, score: number) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/progress/update-case-study`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          uid, 
-          difficulty, 
-          score 
-        }),
-      });
+        const response = await fetch(`${API_BASE_URL}/api/progress/update-case-study`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+                uid, 
+                difficulty, 
+                score 
+            }),
+        });
 
-      if (!response.ok) {
-        console.error('Failed to update progress');
-        return false;
-      }
+        if (!response.ok) {
+            const errorData = await response.json();
+            console.error('Failed to update progress:', errorData);
+            return false;
+        }
 
-      const data = await response.json();
-      console.log('Progress updated:', data);
-      
-      // Dispatch event to refresh dashboard
-      window.dispatchEvent(new CustomEvent('refresh-progress', {
-        detail: { uid }
-      }));
-      
-      return true;
+        const data = await response.json();
+        console.log('Progress updated:', data);
+        
+        // Update daily limit remaining if returned
+        if (data.daily_limit_remaining !== undefined) {
+            setSlotsRemaining(data.daily_limit_remaining);
+        }
+        
+        // Dispatch event to refresh dashboard
+        window.dispatchEvent(new CustomEvent('refresh-progress', {
+            detail: { uid }
+        }));
+        
+        return true;
     } catch (error) {
-      console.error('Error updating progress:', error);
-      return false;
+        console.error('Error updating progress:', error);
+        return false;
     }
-  };
+};
 
   const handleGenerateCase = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -202,8 +208,8 @@ const CaseStudies: React.FC = () => {
         </div>
         <div className="case-header-actions">
           <div className="case-slots-info">
-            Daily Limits: <strong>{slotsRemaining !== null ? slotsRemaining : 5} / 5 Left</strong>
-          </div>
+            Today's Limit: <strong>{slotsRemaining !== null ? slotsRemaining : 5} / 5</strong>
+        </div>
           <button type="button" className="case-reset-btn" onClick={handleResetSimulator}>
             Reset
           </button>

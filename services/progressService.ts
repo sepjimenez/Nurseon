@@ -14,6 +14,7 @@ export interface UserProgress {
     studyStreak: number;
     timeSpentHours: number;
     caseStudyPoints?: number;
+    dailyLimitRemaining?: number;  // Add this
     weaknesses: Weakness[];
     weaknessRecommendation: string;
 }
@@ -76,13 +77,14 @@ export async function fetchUserProgress(uid: string, forceRefresh: boolean = fal
             studyStreak: 0,
             timeSpentHours: 0,
             caseStudyPoints: 0,
+            dailyLimitRemaining: 5,
             weaknesses: [],
             weaknessRecommendation: 'Data unavailable - complete activities to get insights'
         };
     }
 }
 
-export async function updateCaseStudyProgress(uid: string, difficulty: string, score?: number): Promise<boolean> {
+export async function updateCaseStudyProgress(uid: string, difficulty: string, score?: number): Promise<{success: boolean, dailyLimitRemaining?: number}> {
     try {
         const response = await fetch(`${API_BASE_URL}/api/progress/update-case-study`, {
             method: 'POST',
@@ -91,9 +93,12 @@ export async function updateCaseStudyProgress(uid: string, difficulty: string, s
         });
 
         if (!response.ok) {
-            throw new Error(`API error: ${response.status}`);
+            const errorData = await response.json();
+            throw new Error(errorData.detail || `API error: ${response.status}`);
         }
 
+        const data = await response.json();
+        
         // Invalidate cache so next fetch gets fresh data
         invalidateProgressCache();
         
@@ -102,10 +107,13 @@ export async function updateCaseStudyProgress(uid: string, difficulty: string, s
             detail: { uid }
         }));
 
-        return true;
+        return {
+            success: true,
+            dailyLimitRemaining: data.daily_limit_remaining
+        };
     } catch (error) {
         console.error('Failed to update case study progress:', error);
-        return false;
+        return { success: false };
     }
 }
 

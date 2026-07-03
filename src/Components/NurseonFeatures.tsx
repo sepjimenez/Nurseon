@@ -12,6 +12,7 @@ import ProgressIcon from '../assets/progress-icon.png';
 
 import '../Styles/NurseonFeatures.css';
 
+// Updated interface to include dailyLimitRemaining
 interface FeaturesMetrics {
   quizzesAnswered: number;
   totalQuizzes: number;
@@ -23,12 +24,13 @@ interface FeaturesMetrics {
   studyStreak: number;
   timeSpentHours: number;
   caseStudyPoints?: number;
+  dailyLimitRemaining?: number; // Add this field
 }
 
 interface NurseonFeaturesProps {
   metrics?: FeaturesMetrics;
   loading?: boolean;
-  onRefresh?: (uid: string) => void;
+  onRefresh?: (uid: string) => void; // Add refresh callback
 }
 
 const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onRefresh }) => {
@@ -36,31 +38,33 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
 
     // Listen for progress refresh events
     useEffect(() => {
-      const handleRefreshProgress = (event: Event) => {
-        const customEvent = event as CustomEvent;
-        if (onRefresh && customEvent.detail?.uid) {
-          onRefresh(customEvent.detail.uid);
-        }
-      };
-      
-      window.addEventListener('refresh-progress', handleRefreshProgress);
-      
-      return () => {
-        window.removeEventListener('refresh-progress', handleRefreshProgress);
-      };
+        const handleRefreshProgress = (event: Event) => {
+            const customEvent = event as CustomEvent;
+            if (onRefresh && customEvent.detail?.uid) {
+                onRefresh(customEvent.detail.uid);
+            }
+        };
+        
+        window.addEventListener('refresh-progress', handleRefreshProgress);
+        
+        return () => {
+            window.removeEventListener('refresh-progress', handleRefreshProgress);
+        };
     }, [onRefresh]);
 
+    // Default data with correct totals
     const data = metrics || {
         quizzesAnswered: 0,
-        totalQuizzes: 20,
+        totalQuizzes: 50, // Changed from 20 to 50 to match backend
         caseStudiesCompleted: 0,
-        totalCaseStudies: 5,
+        totalCaseStudies: 20, // Changed from 5 to 20 to match backend
         mockExamsTaken: 0,
-        totalMockExams: 1,
+        totalMockExams: 5, // Changed from 1 to 5 to match backend
         overallAccuracy: 0,
         studyStreak: 0,
         timeSpentHours: 0,
-        caseStudyPoints: 0
+        caseStudyPoints: 0,
+        dailyLimitRemaining: 5 // Default daily limit
     };
 
     const quizPercent = Math.min(100, Math.round((data.quizzesAnswered / Math.max(1, data.totalQuizzes)) * 100));
@@ -123,6 +127,9 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                             <p className="card-description">Test clinical interventions</p>
                             <span className="card-stat-counter">
                                 {data.caseStudiesCompleted} / {data.totalCaseStudies} Cases
+                                {data.dailyLimitRemaining !== undefined && data.dailyLimitRemaining !== null && 
+                                    ` • Today: ${data.dailyLimitRemaining}/5 left`
+                                }
                                 {data.caseStudyPoints !== undefined && data.caseStudyPoints > 0 && 
                                     ` • ${data.caseStudyPoints} pts`
                                 }
@@ -187,7 +194,12 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                                     <div className="metric-info">
                                         <span className="metric-label">Case Studies Completed</span>
                                         <div className="metric-data-group">
-                                            <span className="metric-counter">{data.caseStudiesCompleted} / {data.totalCaseStudies} Cases</span>
+                                            <span className="metric-counter">
+                                                {data.caseStudiesCompleted} / {data.totalCaseStudies} Cases
+                                                {data.dailyLimitRemaining !== undefined && data.dailyLimitRemaining !== null && 
+                                                    ` (${data.dailyLimitRemaining}/5 today)`
+                                                }
+                                            </span>
                                             <span className="metric-percentage">{casePercent}%</span>
                                         </div>
                                     </div>
@@ -214,6 +226,9 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                                 <span className="info-tag item-quizzes">Overall Accuracy: {data.overallAccuracy}%</span>
                                 <span className="info-tag item-docs">Study Streak: {data.studyStreak} Days</span>
                                 <span className="info-tag item-cases">Time Spent: {data.timeSpentHours.toFixed(1)}h total</span>
+                                {data.caseStudyPoints !== undefined && data.caseStudyPoints > 0 && (
+                                    <span className="info-tag item-cases">Points: {data.caseStudyPoints}</span>
+                                )}
                             </div>
                         </div>
                     </div>
