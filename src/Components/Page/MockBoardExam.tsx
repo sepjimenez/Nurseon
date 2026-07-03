@@ -79,11 +79,10 @@ const MockBoardExam: React.FC = () => {
   const [activeTier, setActiveTier] = useState<'easy' | 'medium' | 'hard'>('easy');
 
   // Timer state (display only - backend is source of truth)
-  const [secondsRemaining, setSecondsRemaining] = useState<number>(0);
+  const [secondsRemaining, setSecondsRemaining] = useState<number>(5400); // Default 1.5 hours
   const [breakSecondsRemaining, setBreakSecondsRemaining] = useState<number>(0);
   const [isPolling, setIsPolling] = useState<boolean>(false);
 
-  // Use ReturnType<typeof setTimeout> instead of NodeJS.Timeout
   const pollIntervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const breakIntervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -135,8 +134,12 @@ const MockBoardExam: React.FC = () => {
         }
 
         if (data.exam_status === 'in_progress' || data.exam_status === 'started') {
-          // Check if we have phase timers
-          updatePhaseTimer(data);
+          // Set phase timer based on current phase
+          const phaseConfig = PHASE_CONFIG[data.current_phase as keyof typeof PHASE_CONFIG];
+          if (phaseConfig) {
+            // Each phase has 90 minutes (5400 seconds)
+            setSecondsRemaining(5400);
+          }
         }
 
         // If exam is completed, show results
@@ -187,20 +190,6 @@ const MockBoardExam: React.FC = () => {
     }
   };
 
-  const updatePhaseTimer = (data: any) => {
-    // Calculate time remaining for current phase
-    // This would be based on the phase start time stored in the session
-    // For now, we'll use a simple countdown
-    if (data.current_phase) {
-      const phaseConfig = PHASE_CONFIG[data.current_phase as keyof typeof PHASE_CONFIG];
-      if (phaseConfig) {
-        // Set timer based on phase
-        // In production, this would come from the backend
-        setSecondsRemaining(5400); // Default 1.5 hours per phase
-      }
-    }
-  };
-
   // ==========================================
   // POLLING SETUP
   // ==========================================
@@ -226,9 +215,31 @@ const MockBoardExam: React.FC = () => {
   // TIMER UPDATES (Display only)
   // ==========================================
 
+  // Phase countdown timer
+  useEffect(() => {
+    if (examSession?.exam_status === 'in_progress' || examSession?.exam_status === 'started') {
+      const interval = setInterval(() => {
+        setSecondsRemaining(prev => {
+          if (prev <= 1) {
+            clearInterval(interval);
+            // Time's up - advance phase
+            if (examSession.current_phase < 3) {
+              advancePhase();
+            } else {
+              submitEntireExamForm();
+            }
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+  }, [examSession?.exam_status]);
+
+  // Break countdown timer
   useEffect(() => {
     if (examSession?.exam_status === 'break' && examSession.break_end_time) {
-      // Clear any existing break interval
       if (breakIntervalRef.current) {
         clearInterval(breakIntervalRef.current);
       }
@@ -239,7 +250,6 @@ const MockBoardExam: React.FC = () => {
         const remaining = Math.max(0, Math.floor((breakEnd - now) / 1000));
         setBreakSecondsRemaining(remaining);
         if (remaining <= 0) {
-          // Break is over - refresh status
           if (breakIntervalRef.current) {
             clearInterval(breakIntervalRef.current);
           }
@@ -328,10 +338,11 @@ const MockBoardExam: React.FC = () => {
         setActiveTier('easy');
         setSelectedAnswers({});
         setFlaggedItems({});
+        setSecondsRemaining(5400); // 1.5 hours
         setExamSession({
           ...examSession!,
           exam_id: data.exam_id,
-          exam_status: 'started',
+          exam_status: 'in_progress',
           current_phase: 1,
           current_question_index: 0,
           phase_status: { easy: 'in_progress', medium: 'locked', hard: 'locked' },
@@ -660,7 +671,7 @@ const MockBoardExam: React.FC = () => {
         </div>
         <div className="meta-right">
           <div className="countdown-timer-box">
-            <span className="timer-label">CURRENT SEGMENT METER</span>
+            <span className="timer-label">TIME REMAINING</span>
             <span className="timer-countdown">{formatTimer(secondsRemaining)}</span>
           </div>
         </div>
