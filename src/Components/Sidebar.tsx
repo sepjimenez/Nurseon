@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import NurseonLogo from '../assets/Nurseon-logo.png';
-import Home from '../assets/Home.png';
+import Home from '../assets/home.png';
 import Profile from '../assets/Profile.png';
 import '../Styles/Sidebar.css';
 
