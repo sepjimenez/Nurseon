@@ -44,8 +44,9 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
   const [metrics, setMetrics] = useState<UserProgress>({
     quizzesAnswered: 0,
     totalQuizzes: 50,
-    caseStudiesCompleted: 0,
-    totalCaseStudies: 20,
+    caseStudyPoints: 0,
+    maxCaseStudyPoints: 100,
+    caseProgressPercent: 0,
     mockExamsTaken: 0,
     totalMockExams: 5,
     overallAccuracy: 0,
@@ -53,7 +54,7 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
     overallBoardScore: 0,
     studyStreak: 0,
     timeSpentHours: 0,
-    caseStudyPoints: 0,
+    dailyLimitRemaining: 5,
     weaknesses: [],
     weaknessRecommendation: ''
   });

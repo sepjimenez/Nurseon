@@ -228,7 +228,7 @@ const CaseStudies: React.FC = () => {
         <div className="case-header-actions">
           <div className={`case-slots-info ${limitReached ? 'limit-reached' : ''}`}>
             Today's Limit: <strong>{slotsRemaining !== null ? slotsRemaining : 5} / 5</strong>
-            {limitReached && <span className="limit-warning"> ⚠️ Limit Reached</span>}
+            {limitReached && <span className="limit-warning"> Limit Reached</span>}
           </div>
           <button type="button" className="case-reset-btn" onClick={handleResetSimulator}>
             Reset
@@ -364,7 +364,7 @@ const CaseStudies: React.FC = () => {
               <form onSubmit={handleSendResponse} className="case-input-form-row">
                 <input
                   type="text"
-                  placeholder="What to do?..."
+                  placeholder="What to do?... You can ask Nurse Tutor..."
                   value={studentReply}
                   onChange={(e) => setStudentReply(e.target.value)}
                   disabled={evaluating}
