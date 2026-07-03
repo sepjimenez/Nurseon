@@ -13,6 +13,7 @@ export interface UserProgress {
     overallBoardScore: number;
     studyStreak: number;
     timeSpentHours: number;
+    caseStudyPoints?: number;
     weaknesses: Weakness[];
     weaknessRecommendation: string;
 }
@@ -30,7 +31,6 @@ export async function fetchUserProgress(uid: string, forceRefresh: boolean = fal
     try {
         // Check cache first
         if (!forceRefresh) {
-            // Explicitly added "| null" inside the generic argument to accept a null fallback
             const cached = loadPersistedState<{
                 data: UserProgress;
                 timestamp: number;
@@ -62,7 +62,7 @@ export async function fetchUserProgress(uid: string, forceRefresh: boolean = fal
     } catch (error) {
         console.error('Progress fetch failed:', error);
         
-        // Return safe defaults, not hardcoded values
+        // Return safe defaults
         return {
             quizzesAnswered: 0,
             totalQuizzes: 50,
@@ -75,9 +75,85 @@ export async function fetchUserProgress(uid: string, forceRefresh: boolean = fal
             overallBoardScore: 0,
             studyStreak: 0,
             timeSpentHours: 0,
+            caseStudyPoints: 0,
             weaknesses: [],
-            weaknessRecommendation: 'Data unavailable'
+            weaknessRecommendation: 'Data unavailable - complete activities to get insights'
         };
+    }
+}
+
+export async function updateCaseStudyProgress(uid: string, difficulty: string, score?: number): Promise<boolean> {
+    try {
+        const response = await fetch(`${API_BASE_URL}/api/progress/update-case-study`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ uid, difficulty, score })
+        });
+
+        if (!response.ok) {
+            throw new Error(`API error: ${response.status}`);
+        }
+
+        // Invalidate cache so next fetch gets fresh data
+        invalidateProgressCache();
+        
+        // Dispatch refresh event
+        window.dispatchEvent(new CustomEvent('refresh-progress', {
+            detail: { uid }
+        }));
+
+        return true;
+    } catch (error) {
+        console.error('Failed to update case study progress:', error);
+        return false;
+    }
+}
+
+export async function updateQuizProgress(uid: string, score: number, questionsAnswered: number): Promise<boolean> {
+    try {
+        const response = await fetch(`${API_BASE_URL}/api/progress/update-quiz`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ uid, score, questions_answered: questionsAnswered })
+        });
+
+        if (!response.ok) {
+            throw new Error(`API error: ${response.status}`);
+        }
+
+        invalidateProgressCache();
+        window.dispatchEvent(new CustomEvent('refresh-progress', {
+            detail: { uid }
+        }));
+
+        return true;
+    } catch (error) {
+        console.error('Failed to update quiz progress:', error);
+        return false;
+    }
+}
+
+export async function updateMockExamProgress(uid: string, score: number): Promise<boolean> {
+    try {
+        const response = await fetch(`${API_BASE_URL}/api/progress/update-mock-exam`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ uid, score })
+        });
+
+        if (!response.ok) {
+            throw new Error(`API error: ${response.status}`);
+        }
+
+        invalidateProgressCache();
+        window.dispatchEvent(new CustomEvent('refresh-progress', {
+            detail: { uid }
+        }));
+
+        return true;
+    } catch (error) {
+        console.error('Failed to update mock exam progress:', error);
+        return false;
     }
 }
 

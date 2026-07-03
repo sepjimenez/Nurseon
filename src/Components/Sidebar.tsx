@@ -2,9 +2,7 @@ import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import NurseonLogo from '../assets/Nurseon-logo.png';
 import Home from '../assets/Home.png';
-import Stats from '../assets/Stats.png';
 import Profile from '../assets/Profile.png';
-import Insights from '../assets/Insights.png';
 import '../Styles/Sidebar.css';
 
 interface SidebarProps {
@@ -20,8 +18,6 @@ const formatTimer = (totalSeconds: number) => {
 
 const navItems = [
     { label: 'Dashboard', path: '/dashboard', icon: Home },
-    { label: 'Progress', path: '/progress', icon: Stats },
-    { label: 'Insights', path: '/insights', icon: Insights },
 ];
 
 const Sidebar: React.FC<SidebarProps> = ({ mockExamSidebarInfo }) => {

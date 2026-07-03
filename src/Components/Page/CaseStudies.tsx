@@ -25,8 +25,7 @@ const CaseStudies: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [evaluating, setEvaluating] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
-  
-  // Set to default to 5 to precisely match your case study allowance structure
+
   const [slotsRemaining, setSlotsRemaining] = useState<number | null>(() => loadPersistedState('caseStudies.slotsRemaining', null));
   const [activeCase, setActiveCase] = useState<PatientCase | null>(() => loadPersistedState('caseStudies.activeCase', null));
   const [studentReply, setStudentReply] = useState<string>(() => loadPersistedState('caseStudies.studentReply', ''));
@@ -35,6 +34,7 @@ const CaseStudies: React.FC = () => {
   const navigate = useNavigate();
   const terminalEndRef = useRef<HTMLDivElement | null>(null);
 
+  // Persist state changes
   useEffect(() => {
     savePersistedState('caseStudies.topic', topic);
     savePersistedState('caseStudies.difficulty', difficulty);
@@ -44,11 +44,45 @@ const CaseStudies: React.FC = () => {
     savePersistedState('caseStudies.evaluationResult', evaluationResult);
   }, [topic, difficulty, slotsRemaining, activeCase, studentReply, evaluationResult]);
 
+  // Scroll to bottom when new content appears
   useEffect(() => {
     if (terminalEndRef.current) {
       terminalEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
   }, [activeCase, evaluating, evaluationResult]);
+
+  // Update progress in the backend
+  const updateProgress = async (uid: string, difficulty: string, score: number) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/progress/update-case-study`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          uid, 
+          difficulty, 
+          score 
+        }),
+      });
+
+      if (!response.ok) {
+        console.error('Failed to update progress');
+        return false;
+      }
+
+      const data = await response.json();
+      console.log('Progress updated:', data);
+      
+      // Dispatch event to refresh dashboard
+      window.dispatchEvent(new CustomEvent('refresh-progress', {
+        detail: { uid }
+      }));
+      
+      return true;
+    } catch (error) {
+      console.error('Error updating progress:', error);
+      return false;
+    }
+  };
 
   const handleGenerateCase = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,10 +114,8 @@ const CaseStudies: React.FC = () => {
 
       setActiveCase(data.case);
       
-      // Captures the updated limit payload format from your backend transaction helper
-      if (data.limit_remaining !== undefined) {
-        setSlotsRemaining(data.limit_remaining);
-      } else if (data.slots_remaining !== undefined) {
+      // Update slots remaining
+      if (data.slots_remaining !== undefined) {
         setSlotsRemaining(data.slots_remaining);
       }
     } catch (error: any) {
@@ -114,6 +146,7 @@ const CaseStudies: React.FC = () => {
           uid,
           patient_scenario: `${activeCase.context} - Complaint: ${activeCase.patient_complaint}`,
           student_response: studentReply,
+          difficulty: difficulty, // Pass difficulty for progress tracking
         }),
       });
 
@@ -124,10 +157,20 @@ const CaseStudies: React.FC = () => {
 
       setEvaluationResult(data.evaluation);
 
-      // Dispatch event so dashboard updates progress
+      // Update progress after successful evaluation
+      if (data.evaluation && data.evaluation.score_percentage !== undefined) {
+        await updateProgress(uid, difficulty, data.evaluation.score_percentage);
+      }
+
+      // Dispatch event for any other listeners
       window.dispatchEvent(new CustomEvent('case-completed', {
-        detail: { uid, difficulty }
+        detail: { 
+          uid, 
+          difficulty,
+          score: data.evaluation?.score_percentage 
+        }
       }));
+      
     } catch (error: any) {
       setErrorMessage(error.message || 'Failed to transmit intervention response.');
     } finally {
@@ -141,6 +184,7 @@ const CaseStudies: React.FC = () => {
     setStudentReply('');
     setTopic('');
     setErrorMessage('');
+    // Don't reset slotsRemaining - it should persist
   };
 
   return (

@@ -10,7 +10,7 @@ import NurseonAI from './NurseonAIChat';
 import MockBoardExam from './MockBoardExam';
 
 // Progress service & utility imports
-import { fetchUserProgress, UserProgress } from '../../../services/progressService';
+import { fetchUserProgress, UserProgress, invalidateProgressCache } from '../../../services/progressService';
 import { loadPersistedState } from '../../utils/persistence';
 
 // Asset imports
@@ -40,7 +40,7 @@ const formatTimer = (totalSeconds: number) => {
 const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
   const navigate = useNavigate();
 
-  // STATE: Metrics matching the comprehensive UserProgress interface from Update
+  // STATE: Metrics matching the comprehensive UserProgress interface
   const [metrics, setMetrics] = useState<UserProgress>({
     quizzesAnswered: 0,
     totalQuizzes: 50,
@@ -53,6 +53,7 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
     overallBoardScore: 0,
     studyStreak: 0,
     timeSpentHours: 0,
+    caseStudyPoints: 0,
     weaknesses: [],
     weaknessRecommendation: ''
   });
@@ -77,6 +78,27 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
     return null;
   });
 
+  /**
+   * Fetch user progress with optional force refresh
+   */
+  const fetchProgress = async (uid?: string, forceRefresh: boolean = false) => {
+    const userUid = uid || localStorage.getItem('user_uid');
+    if (!userUid) {
+      setLoadingMetrics(false);
+      return;
+    }
+    
+    setLoadingMetrics(true);
+    try {
+      const progress = await fetchUserProgress(userUid, forceRefresh);
+      setMetrics(progress);
+    } catch (error) {
+      console.error('Failed to fetch progress:', error);
+    } finally {
+      setLoadingMetrics(false);
+    }
+  };
+
   // EFFECT: Fetch Initial Metrics from Service
   useEffect(() => {
     const uid = localStorage.getItem('user_uid');
@@ -85,32 +107,34 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
       return;
     }
 
-    fetchUserProgress(uid).then(data => {
-      setMetrics(data);
-      setLoadingMetrics(false);
-    });
+    fetchProgress(uid);
   }, []);
 
   // EFFECT: Live listener for feature custom events to invalidate cache and refresh live stats
   useEffect(() => {
-    const handleFeatureComplete = () => {
-      const uid = localStorage.getItem('user_uid');
+    const handleFeatureComplete = (event: Event) => {
+      const customEvent = event as CustomEvent;
+      const uid = customEvent.detail?.uid || localStorage.getItem('user_uid');
+      
       if (uid) {
-        // Force refresh (bypass cache)
-        fetchUserProgress(uid, true).then(data => {
-          setMetrics(data);
-        });
+        // Invalidate cache first
+        invalidateProgressCache();
+        // Then fetch fresh data
+        fetchProgress(uid, true);
       }
     };
 
+    // Listen for all progress-related events
     window.addEventListener('quiz-generated', handleFeatureComplete);
     window.addEventListener('case-completed', handleFeatureComplete);
     window.addEventListener('exam-submitted', handleFeatureComplete);
+    window.addEventListener('refresh-progress', handleFeatureComplete);
 
     return () => {
       window.removeEventListener('quiz-generated', handleFeatureComplete);
       window.removeEventListener('case-completed', handleFeatureComplete);
       window.removeEventListener('exam-submitted', handleFeatureComplete);
+      window.removeEventListener('refresh-progress', handleFeatureComplete);
     };
   }, []);
 
@@ -146,9 +170,35 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
 
   const toggleTheme = () => setDarkMode(!darkMode);
 
+  // Handle view switching
+  const renderView = () => {
+    switch(view) {
+      case 'documents':
+        return <ReadDocuments />;
+      case 'smart-notes':
+        return <SmartNotes />;
+      case 'quiz':
+        return <Quiz />;
+      case 'case-studies':
+        return <CaseStudy />;
+      case 'nurseon-ai':
+        return <NurseonAI />;
+      case 'mock-board-exam':
+        return <MockBoardExam />;
+      default:
+        return (
+          <NurseonFeatures 
+            metrics={metrics} 
+            loading={loadingMetrics} 
+            onRefresh={(uid) => fetchProgress(uid, true)}
+          />
+        );
+    }
+  };
+
   return (
     <div className="dashboard-container">
-      {/* Sidebar gets the background countdown state intact from Current code */}
+      {/* Sidebar gets the background countdown state intact */}
       <Sidebar mockExamSidebarInfo={mockExamSidebarInfo} />
       
       <div className="main-content-area">
@@ -163,35 +213,7 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
         </header>
         
         <div className="background-container">
-          {view === 'documents' ? (
-            <ReadDocuments />
-          ) : view === 'smart-notes' ? (
-            <SmartNotes />
-          ) : view === 'quiz' ? (
-            <Quiz />
-          ) : view === 'case-studies' ? (
-            <CaseStudy />
-          ) : view === 'nurseon-ai' ? (
-            <NurseonAI />
-          ) : view === 'mock-board-exam' ? (
-            <MockBoardExam />
-          ) : view === 'progress' ? (
-            <div className="empty-state-card">
-              <h2>Progress</h2>
-              <p>Your learning progress will appear here.</p>
-            </div>
-          ) : view === 'insights' ? (
-            <div className="empty-state-card">
-              <h2>Insights</h2>
-              <p>Personalized insights will appear here.</p>
-            </div>
-          ) : (
-            /* Default View: renders the feature board with live fetched metrics and standard loading indicators */
-            <NurseonFeatures 
-              metrics={metrics} 
-              loading={loadingMetrics} 
-            />
-          )}
+          {renderView()}
         </div>
       </div>
     </div>
