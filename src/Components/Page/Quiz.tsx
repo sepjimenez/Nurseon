@@ -14,10 +14,11 @@ interface QuestionItem {
 interface UsageResponse {
   status: string;
   slots_remaining: number;
-  total_used: number;
+  used: number;
   max_limit: number;
   is_limit_reached: boolean;
-  reset_at?: string;
+  reset_at?: string | null;
+  available: boolean;
 }
 
 const Quiz: React.FC = () => {
@@ -71,7 +72,7 @@ const Quiz: React.FC = () => {
         }
 
         if (data.is_limit_reached && quizQuestions.length === 0) {
-          const resetMsg = data.reset_at ? ` Please try again tomorrow at ${data.reset_at}.` : ' Please try again tomorrow.';
+          const resetMsg = data.reset_at ? ` You can try again at ${data.reset_at}.` : ' Please try again later.';
           setErrorMessage(`Quiz generation limit reached.${resetMsg}`);
         }
       }
@@ -93,7 +94,7 @@ const Quiz: React.FC = () => {
 
     // Check if limit is reached before making request
     if (limitReached) {
-      const resetMsg = resetAt ? ` Please try again tomorrow at ${resetAt}.` : ' Please try again tomorrow.';
+      const resetMsg = resetAt ? ` You can try again at ${resetAt}.` : ' Please try again later.';
       setErrorMessage(`Quiz generation limit reached.${resetMsg}`);
       return;
     }
@@ -141,9 +142,9 @@ const Quiz: React.FC = () => {
         setSlotsRemaining(0);
         if (data.reset_at) {
           setResetAt(data.reset_at);
-          setErrorMessage(`Quiz generation limit reached. Please try again tomorrow at ${data.reset_at}.`);
+          setErrorMessage(`Quiz generation limit reached. You can try again at ${data.reset_at}.`);
         } else {
-          setErrorMessage('Quiz generation limit reached. Please try again tomorrow.');
+          setErrorMessage('Quiz generation limit reached. Please try again later.');
         }
         setQuizQuestions([]);
         setLoading(false);
@@ -247,7 +248,7 @@ const Quiz: React.FC = () => {
         <div className="quiz-header-actions">
           <div className={`quiz-slots-info ${limitReached ? 'limit-reached' : ''}`}>
             Daily Limits: <strong>{getLimitDisplayMessage()}</strong>
-            {limitReached && <span className="limit-warning"> Limit Reached</span>}
+            {limitReached && <span className="limit-warning"> ⚠️ Limit Reached</span>}
           </div>
           <button 
             type="button" 
@@ -374,7 +375,7 @@ const Quiz: React.FC = () => {
               onChange={(e) => setNumQuestions(Number(e.target.value))}
               disabled={loading || limitReached}
               className="quiz-terminal-select"
-              title={limitReached ? `Limit reached. Resets ${resetAt || 'tomorrow'}` : "Select number of questions"}
+              title={limitReached ? `Limit reached. Resets ${resetAt || 'later'}` : "Select number of questions"}
             >
               <option value={3}>3 Items (min)</option>
               <option value={5}>5 Items</option>
@@ -385,7 +386,7 @@ const Quiz: React.FC = () => {
 
             <input 
               type="text" 
-              placeholder={limitReached ? `Limit reached. Resets ${resetAt || 'tomorrow'}` : "i.e., Focus on pharmacological interventions for Type 2 Diabetes..."}
+              placeholder={limitReached ? `Limit reached. Resets ${resetAt || 'later'}` : "i.e., Focus on pharmacological interventions for Type 2 Diabetes..."}
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               disabled={loading || limitReached}

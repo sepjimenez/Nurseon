@@ -21,6 +21,14 @@ interface QuestionItem {
   options: OptionMap;
 }
 
+interface LimitStatusResponse {
+  status: string;
+  slots_remaining: number;
+  used: number;
+  available: boolean;
+  reset_at: string | null;
+}
+
 const MockBoardExam: React.FC = () => {
   const navigate = useNavigate();
   const uid = localStorage.getItem('user_uid') || "mock_user_id";
@@ -100,7 +108,7 @@ const MockBoardExam: React.FC = () => {
       });
 
       if (response.ok) {
-        const data = await response.json();
+        const data: LimitStatusResponse = await response.json();
         if (data.slots_remaining !== undefined) {
           setSlotsRemaining(data.slots_remaining);
         }
@@ -169,8 +177,8 @@ const MockBoardExam: React.FC = () => {
   const startUnifiedExam = async () => {
     // Check if limit is reached
     if (limitReached) {
-      const resetMsg = resetAt ? ` Please try again tomorrow at ${resetAt}.` : ' Please try again tomorrow.';
-      setErrorMessage(`Daily limit reached. You can take the mock exam once per day.${resetMsg}`);
+      const resetMsg = resetAt ? ` You can try again at ${resetAt}.` : ' Please try again later.';
+      setErrorMessage(`Mock Board Exam limit reached. You can take the exam once per 24-hour window.${resetMsg}`);
       return;
     }
 
@@ -190,9 +198,9 @@ const MockBoardExam: React.FC = () => {
         setSlotsRemaining(0);
         if (data.reset_at) {
           setResetAt(data.reset_at);
-          setErrorMessage(`Daily limit reached. Please try again tomorrow at ${data.reset_at}.`);
+          setErrorMessage(`Mock Board Exam limit reached. You can try again at ${data.reset_at}.`);
         } else {
-          setErrorMessage('Daily limit reached. Please try again tomorrow.');
+          setErrorMessage('Mock Board Exam limit reached. Please try again later.');
         }
         setLoading(false);
         return;
@@ -459,8 +467,8 @@ const MockBoardExam: React.FC = () => {
             </span>
             
             <p className="exam-slots-count-meta" style={{ marginTop: '15px', color: '#94a3b8' }}>
-              Attempts Remaining Today: <strong>{getLimitDisplayMessage()}</strong>
-              {limitReached && <span style={{ color: '#ef4444', marginLeft: '8px' }}> Limit Reached</span>}
+              Attempts Remaining: <strong>{getLimitDisplayMessage()}</strong>
+              {limitReached && <span style={{ color: '#ef4444', marginLeft: '8px' }}> ⚠️ Limit Reached</span>}
             </p>
             
             <p className="exam-simple-notice">
@@ -562,12 +570,12 @@ const MockBoardExam: React.FC = () => {
       </header>
       {slotsRemaining !== null && slotsRemaining <= 1 && !limitReached && (
         <div className="limit-info-banner">
-           Daily Limit: Only {slotsRemaining} attempt remaining today.
+          ⚠️ Daily Limit: Only {slotsRemaining} attempt remaining.
         </div>
       )}
       {limitReached && (
         <div className="limit-info-banner limit-reached-banner">
-           Daily limit reached. {resetAt ? `Resets at ${resetAt}` : 'Please try again tomorrow.'}
+          ⚠️ Limit reached. {resetAt ? `Resets at ${resetAt}` : 'Please try again later.'}
         </div>
       )}
       <header className="board-exam-meta-header">

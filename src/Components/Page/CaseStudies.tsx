@@ -19,6 +19,14 @@ interface CaseEvaluation {
   medical_references: string;
 }
 
+interface LimitStatusResponse {
+  status: string;
+  slots_remaining: number;
+  used: number;
+  available: boolean;
+  reset_at: string | null;
+}
+
 const CaseStudies: React.FC = () => {
   const [topic, setTopic] = useState<string>(() => loadPersistedState('caseStudies.topic', ''));
   const [difficulty, setDifficulty] = useState<string>(() => loadPersistedState('caseStudies.difficulty', 'Standard'));
@@ -78,9 +86,12 @@ const CaseStudies: React.FC = () => {
       const data = await response.json();
       console.log('Progress updated:', data);
       
-      // Update daily limit remaining if returned
-      if (data.daily_limit_remaining !== undefined) {
-        setSlotsRemaining(data.daily_limit_remaining);
+      // Update slots remaining if returned
+      if (data.slots_remaining !== undefined) {
+        setSlotsRemaining(data.slots_remaining);
+      }
+      if (data.reset_at) {
+        setResetAt(data.reset_at);
       }
       
       // Dispatch event to refresh dashboard
@@ -108,7 +119,7 @@ const CaseStudies: React.FC = () => {
       });
 
       if (response.ok) {
-        const data = await response.json();
+        const data: LimitStatusResponse = await response.json();
         if (data.slots_remaining !== undefined) {
           setSlotsRemaining(data.slots_remaining);
         }
@@ -130,8 +141,8 @@ const CaseStudies: React.FC = () => {
 
     // Check if limit is reached
     if (limitReached) {
-      const resetMessage = resetAt ? ` Please try again tomorrow at ${resetAt}.` : ' Please try again tomorrow.';
-      setErrorMessage(`Daily limit reached.${resetMessage}`);
+      const resetMessage = resetAt ? ` You can try again at ${resetAt}.` : ' Please try again later.';
+      setErrorMessage(`Case Study limit reached.${resetMessage}`);
       return;
     }
 
@@ -163,9 +174,9 @@ const CaseStudies: React.FC = () => {
         setSlotsRemaining(0);
         if (data.reset_at) {
           setResetAt(data.reset_at);
-          setErrorMessage(`Daily limit reached. Please try again tomorrow at ${data.reset_at}.`);
+          setErrorMessage(`Case Study limit reached. You can try again at ${data.reset_at}.`);
         } else {
-          setErrorMessage('Daily limit reached. Please try again tomorrow.');
+          setErrorMessage('Case Study limit reached. Please try again later.');
         }
         setLoading(false);
         return;
@@ -277,7 +288,7 @@ const CaseStudies: React.FC = () => {
         <div className="case-header-actions">
           <div className={`case-slots-info ${limitReached ? 'limit-reached' : ''}`}>
             Daily Limit: <strong>{getLimitDisplayMessage()}</strong>
-            {limitReached && <span className="limit-warning"> Limit Reached</span>}
+            {limitReached && <span className="limit-warning"> ⚠️ Limit Reached</span>}
           </div>
           <button type="button" className="case-reset-btn" onClick={handleResetSimulator}>
             Reset
@@ -384,7 +395,7 @@ const CaseStudies: React.FC = () => {
                 onChange={(e) => setDifficulty(e.target.value)}
                 disabled={loading || limitReached}
                 className="case-terminal-select"
-                title={limitReached ? "Limit reached. Come back tomorrow!" : "Select difficulty"}
+                title={limitReached ? `Limit reached. Resets ${resetAt || 'later'}` : "Select difficulty"}
               >
                 <option value="Easy">Easy</option>
                 <option value="Standard">Standard</option>
@@ -393,7 +404,7 @@ const CaseStudies: React.FC = () => {
           
               <input
                 type="text"
-                placeholder={limitReached ? `Limit reached. Resets ${resetAt || 'tomorrow'}` : "Enter a typical disease (e.g., Cataract, Sepsis, Asthma)..."}
+                placeholder={limitReached ? `Limit reached. Resets ${resetAt || 'later'}` : "Enter a typical disease (e.g., Cataract, Sepsis, Asthma)..."}
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 disabled={loading || limitReached}
