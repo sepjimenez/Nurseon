@@ -302,7 +302,7 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                                         )}
                                     </p>
                                     <p className="weakness-encouragement">
-                                        Keep studying! Every attempt brings you closer to your goals. 🎯
+                                        Keep studying! Every attempt brings you closer to your goals.
                                     </p>
                                 </div>
                             )}
