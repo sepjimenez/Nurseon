@@ -10,23 +10,80 @@ import './Styles/theme.css';
 const rootElement = document.getElementById('nurseon-root'); 
 if (!rootElement) throw new Error('Match the root');
 
+// Protected Route wrapper
+const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+  const token = localStorage.getItem('auth_token');
+  const userUid = localStorage.getItem('user_uid');
+  
+  if (!token || !userUid) {
+    return <Navigate to="/" replace />;
+  }
+  
+  return <>{children}</>;
+};
+
 createRoot(rootElement).render(
   <StrictMode>
     <BrowserRouter>
       <Routes>
+        {/* Public Routes */}
         <Route path="/" element={<LandingPage />} />
         
-        <Route path="/dashboard" element={<NurseonDashboard view="default" />} />
-        <Route path="/progress" element={<NurseonDashboard view="progress" />} />
-        <Route path="/insights" element={<NurseonDashboard view="insights" />} />
-        <Route path="/read-documents" element={<NurseonDashboard view="documents" />} />
-        <Route path="/smart-notes" element={<NurseonDashboard view="smart-notes" />} />
-        <Route path="/quiz" element={<NurseonDashboard view="quiz" />} />
-        <Route path="/case-studies" element={<NurseonDashboard view="case-studies" />} />
-        <Route path="/nurseon-ai" element={<NurseonDashboard view="nurseon-ai" />} />
-        <Route path="/mock-board-exam" element={<NurseonDashboard view="mock-board-exam" />} />
-        <Route path="/profile" element={<NurseonDashboard view="profile" />} />
+        {/* Protected Routes - Wrap with ProtectedRoute */}
+        <Route path="/dashboard" element={
+          <ProtectedRoute>
+            <NurseonDashboard view="default" />
+          </ProtectedRoute>
+        } />
+        <Route path="/progress" element={
+          <ProtectedRoute>
+            <NurseonDashboard view="progress" />
+          </ProtectedRoute>
+        } />
+        <Route path="/insights" element={
+          <ProtectedRoute>
+            <NurseonDashboard view="insights" />
+          </ProtectedRoute>
+        } />
+        <Route path="/read-documents" element={
+          <ProtectedRoute>
+            <NurseonDashboard view="documents" />
+          </ProtectedRoute>
+        } />
+        <Route path="/smart-notes" element={
+          <ProtectedRoute>
+            <NurseonDashboard view="smart-notes" />
+          </ProtectedRoute>
+        } />
+        <Route path="/quiz" element={
+          <ProtectedRoute>
+            <NurseonDashboard view="quiz" />
+          </ProtectedRoute>
+        } />
+        <Route path="/case-studies" element={
+          <ProtectedRoute>
+            <NurseonDashboard view="case-studies" />
+          </ProtectedRoute>
+        } />
+        <Route path="/nurseon-ai" element={
+          <ProtectedRoute>
+            <NurseonDashboard view="nurseon-ai" />
+          </ProtectedRoute>
+        } />
+        <Route path="/mock-board-exam" element={
+          <ProtectedRoute>
+            <NurseonDashboard view="mock-board-exam" />
+          </ProtectedRoute>
+        } />
+        
+        {/* Profile Route - Protected */}
+        <Route path="/profile" element={
+          <ProtectedRoute>
+            <NurseonDashboard view="profile" />
+          </ProtectedRoute>
+        } />
 
+        {/* Catch all - redirect to home */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

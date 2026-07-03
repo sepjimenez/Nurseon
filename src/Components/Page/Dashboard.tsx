@@ -41,6 +41,16 @@ const formatTimer = (totalSeconds: number) => {
 const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
   const navigate = useNavigate();
 
+  // Check authentication on mount
+  useEffect(() => {
+    const token = localStorage.getItem('auth_token');
+    const userUid = localStorage.getItem('user_uid');
+    
+    if (!token || !userUid) {
+      navigate('/');
+    }
+  }, []);
+
   // STATE: Metrics matching the comprehensive UserProgress interface
   const [metrics, setMetrics] = useState<UserProgress>({
     quizzesAnswered: 0,
@@ -193,7 +203,6 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
       case 'profile':
         return <Profile />;
       case 'progress':
-        // You can add a Progress component here if you have one
         return <NurseonFeatures metrics={metrics} loading={loadingMetrics} onRefresh={(uid) => fetchProgress(uid, true)} />;
       case 'insights':
         return <NurseonFeatures metrics={metrics} loading={loadingMetrics} onRefresh={(uid) => fetchProgress(uid, true)} />;
@@ -210,7 +219,6 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
 
   return (
     <div className="dashboard-container">
-      {/* Sidebar gets the background countdown state intact */}
       <Sidebar mockExamSidebarInfo={mockExamSidebarInfo} />
       
       <div className="main-content-area">

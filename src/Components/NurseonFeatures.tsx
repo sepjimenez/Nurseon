@@ -8,7 +8,7 @@ import NurseTutorIcon from '../assets/nurse-tutor-icon.png';
 import MockExamIcon from '../assets/mock-exam-icon.png';
 import CaseStudiesIcon from '../assets/case-studies-icon.png';
 import InsightsIcon from '../assets/insights-icon.png';
-import ProgressIcon from '../assets/progress-icon.png';
+import ProgressIcon from '../assets/progress-icon.png'; 
 
 import '../Styles/NurseonFeatures.css';
 

@@ -22,6 +22,15 @@ const Profile: React.FC = () => {
   const firebaseAuth = getAuth();
 
   useEffect(() => {
+    // Check authentication
+    const token = localStorage.getItem('auth_token');
+    const userUid = localStorage.getItem('user_uid');
+    
+    if (!token || !userUid) {
+      navigate('/');
+      return;
+    }
+    
     loadProfile();
   }, []);
 
@@ -143,6 +152,10 @@ const Profile: React.FC = () => {
     }
   };
 
+  const handleBackToDashboard = () => {
+    navigate('/dashboard');
+  };
+
   if (loading) {
     return (
       <div className="profile-container">
@@ -157,7 +170,7 @@ const Profile: React.FC = () => {
   return (
     <div className="profile-container">
       <header className="profile-header">
-        <button className="back-btn" onClick={() => navigate('/dashboard')}>
+        <button className="back-btn" onClick={handleBackToDashboard}>
           &larr; Back to Dashboard
         </button>
         <h1 className="profile-title">Account Settings</h1>
