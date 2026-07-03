@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import NurseonLogo from '../assets/Nurseon-logo.png';
 import Home from '../assets/Home.png';
@@ -6,7 +6,12 @@ import Profile from '../assets/Profile.png';
 import '../Styles/Sidebar.css';
 
 interface SidebarProps {
-    mockExamSidebarInfo?: { status: 'running' | 'break'; timeRemaining: number } | null;
+    mockExamSidebarInfo?: { 
+        status: 'running' | 'break' | 'available' | 'locked' | 'completed'; 
+        timeRemaining: number;
+        phase?: number;
+        statusLabel?: string;
+    } | null;
 }
 
 const formatTimer = (totalSeconds: number) => {
@@ -23,6 +28,46 @@ const navItems = [
 const Sidebar: React.FC<SidebarProps> = ({ mockExamSidebarInfo }) => {
     const location = useLocation();
     const navigate = useNavigate();
+    const [examStatus, setExamStatus] = useState<typeof mockExamSidebarInfo>(mockExamSidebarInfo);
+
+    useEffect(() => {
+        setExamStatus(mockExamSidebarInfo);
+    }, [mockExamSidebarInfo]);
+
+    const getStatusColor = () => {
+        if (!examStatus) return '#6b7280';
+        switch (examStatus.status) {
+            case 'available':
+                return '#10b981'; // Green
+            case 'running':
+            case 'break':
+                return '#3b82f6'; // Blue
+            case 'locked':
+                return '#ef4444'; // Red
+            case 'completed':
+                return '#6b7280'; // Gray
+            default:
+                return '#6b7280';
+        }
+    };
+
+    const getStatusLabel = () => {
+        if (!examStatus) return 'No Exam';
+        switch (examStatus.status) {
+            case 'available':
+                return 'Available';
+            case 'running':
+                return `Phase ${examStatus.phase || 1} - ${examStatus.statusLabel || 'In Progress'}`;
+            case 'break':
+                return `Break - ${examStatus.statusLabel || 'Resting'}`;
+            case 'locked':
+                return 'Locked';
+            case 'completed':
+                return 'Completed';
+            default:
+                return 'Unknown';
+        }
+    };
 
     return (
         <div className="sidebar">
@@ -53,18 +98,46 @@ const Sidebar: React.FC<SidebarProps> = ({ mockExamSidebarInfo }) => {
                         })}
                     </ul>
                 </div>
-            </div>
-            {mockExamSidebarInfo && (
-                <div className="sidebar-alarm-card">
-                    <div className="sidebar-alarm-dot" />
-                    <div className="sidebar-alarm-copy">
-                        <span className="sidebar-alarm-title">
-                            {mockExamSidebarInfo.status === 'break' ? 'Board Exam Break' : 'Board Exam Active'}
-                        </span>
-                        <span className="sidebar-alarm-time">{formatTimer(mockExamSidebarInfo.timeRemaining)}</span>
+
+                {/* Mock Exam Status Card */}
+                <div className="sidebar-exam-countdown-card">
+                    <div className="countdown-header">
+                        <span className="countdown-title">Mock Exam Status</span>
+                    </div>
+                    <div className="countdown-content">
+                        <div className="status-row">
+                            <span 
+                                className="status-dot" 
+                                style={{ 
+                                    display: 'inline-block',
+                                    width: '10px',
+                                    height: '10px',
+                                    borderRadius: '50%',
+                                    backgroundColor: getStatusColor(),
+                                    marginRight: '8px'
+                                }}
+                            />
+                            <span className="status-label">{getStatusLabel()}</span>
+                        </div>
+                        {examStatus && examStatus.timeRemaining > 0 && (
+                            <div className="countdown-timer">{formatTimer(examStatus.timeRemaining)}</div>
+                        )}
+                        {examStatus && examStatus.status === 'locked' && (
+                            <div className="countdown-meta">Attempt: 0/1</div>
+                        )}
+                        {examStatus && examStatus.status === 'available' && (
+                            <div className="countdown-meta">Attempt: 1/1 available</div>
+                        )}
+                        {examStatus && (examStatus.status === 'running' || examStatus.status === 'break') && (
+                            <div className="countdown-meta">Attempt: 0/1 used</div>
+                        )}
+                        {examStatus && examStatus.status === 'completed' && (
+                            <div className="countdown-meta">Completed - View Results</div>
+                        )}
                     </div>
                 </div>
-            )}
+            </div>
+
             <div className="profile-container">
                 <div className="nav-icon-box profile-box">
                     <div className="profile-group">

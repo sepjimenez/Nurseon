@@ -1,11 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import '../../Styles/PagesStyle/MockBoardExam.css';
 import { loadPersistedState, savePersistedState } from '../../utils/persistence';
 import { API_BASE_URL } from '../../config/api.config';
 import { MockBoardExamResultsPopup } from '../MockBoardExamResultsPopup';
-
-const BLOCK_TIME_SECONDS = 5400; // 1:30:00 per segment block
 
 interface OptionMap {
   A: string;
@@ -21,151 +19,271 @@ interface QuestionItem {
   options: OptionMap;
 }
 
-interface LimitStatusResponse {
-  status: string;
-  slots_remaining: number;
-  used: number;
-  available: boolean;
-  reset_at: string | null;
+interface ExamSession {
+  exam_id: string;
+  exam_status: 'available' | 'started' | 'in_progress' | 'break' | 'completed' | 'locked';
+  current_phase: number;
+  current_question_index: number;
+  phase_status: {
+    easy: 'locked' | 'in_progress' | 'completed';
+    medium: 'locked' | 'in_progress' | 'completed';
+    hard: 'locked' | 'in_progress' | 'completed';
+  };
+  break_active: boolean;
+  break_end_time: string | null;
+  window_start: string | null;
+  score: {
+    correct: number;
+    total: number;
+    percentage: number;
+  };
+  weak_areas: Array<{
+    subject: string;
+    percent: number;
+    priority: 'critical' | 'medium' | 'low';
+  }>;
+  recommendation: string;
+  slots_remaining?: number;
+  reset_at?: string | null;
 }
+
+const PHASE_CONFIG = {
+  1: { name: 'easy', label: 'Easy (NP I & II)', start: 0, end: 30 },
+  2: { name: 'medium', label: 'Medium (NP III)', start: 30, end: 60 },
+  3: { name: 'hard', label: 'Hard (NP IV & V)', start: 60, end: 100 }
+};
+
+const BREAK_DURATIONS = {
+  1: 600,   // 10 minutes
+  2: 1200,  // 20 minutes
+  3: 0
+};
 
 const MockBoardExam: React.FC = () => {
   const navigate = useNavigate();
-  const uid = localStorage.getItem('user_uid') || "mock_user_id";
+  const uid = localStorage.getItem('user_uid') || 'mock_user_id';
 
-  // Flow states: 'selection' | 'running' | 'break' | 'deferred_lock'
-  const [examStatus, setExamStatus] = useState<'selection' | 'running' | 'break' | 'deferred_lock'>(() => loadPersistedState('mockExam.examStatus', 'selection'));
-  const [examId, setExamId] = useState<string>(() => loadPersistedState('mockExam.examId', ''));
-  const [allQuestions, setAllQuestions] = useState<QuestionItem[]>(() => loadPersistedState('mockExam.allQuestions', []));
-  const [currentIndex, setCurrentIndex] = useState<number>(() => loadPersistedState('mockExam.currentIndex', 0));
-  
-  // Active segments tracking: 'easy' (1-30) | 'medium' (31-60) | 'hard' (61-100)
-  const [activeTier, setActiveTier] = useState<'easy' | 'medium' | 'hard'>(() => loadPersistedState('mockExam.activeTier', 'easy'));
-
-  // Time metrics tracking
-  const initialPhaseEndTimestamp = loadPersistedState<number>('mockExam.phaseEndTimestamp', 0);
-  const savedSeconds = loadPersistedState<number>('mockExam.secondsRemaining', BLOCK_TIME_SECONDS);
-  const savedBreakSeconds = loadPersistedState<number>('mockExam.breakSecondsRemaining', 0);
-  const [phaseEndTimestamp, setPhaseEndTimestamp] = useState<number>(initialPhaseEndTimestamp);
-  const [secondsRemaining, setSecondsRemaining] = useState<number>(() => {
-    if (initialPhaseEndTimestamp > 0) {
-      return Math.max(0, Math.ceil((initialPhaseEndTimestamp - Date.now()) / 1000));
-    }
-    return savedSeconds;
-  });
-  const [breakSecondsRemaining, setBreakSecondsRemaining] = useState<number>(() => {
-    const initialStatus = loadPersistedState<'selection' | 'running' | 'break' | 'deferred_lock'>('mockExam.examStatus', 'selection');
-    if (initialStatus === 'break') {
-      return initialPhaseEndTimestamp > 0
-        ? Math.max(0, Math.ceil((initialPhaseEndTimestamp - Date.now()) / 1000))
-        : savedBreakSeconds;
-    }
-    return 0;
-  });
-  const [pendingIndexAfterBreak, setPendingIndexAfterBreak] = useState<number>(() => loadPersistedState('mockExam.pendingIndexAfterBreak', 0));
-  
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>(() => loadPersistedState('mockExam.selectedAnswers', {}));
-  const [flaggedItems, setFlaggedItems] = useState<Record<string, boolean>>(() => loadPersistedState('mockExam.flaggedItems', {}));
+  // State from backend session
+  const [examSession, setExamSession] = useState<ExamSession | null>(null);
+  const [allQuestions, setAllQuestions] = useState<QuestionItem[]>([]);
+  const [examId, setExamId] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
-  const [scoreReleaseInfo, setScoreReleaseInfo] = useState<string>(() => loadPersistedState('mockExam.scoreReleaseInfo', ''));
-  const [slotsRemaining, setSlotsRemaining] = useState<number | null>(() => loadPersistedState('mockExam.slotsRemaining', null));
-  const [resetAt, setResetAt] = useState<string | null>(() => loadPersistedState('mockExam.resetAt', null));
   const [errorMessage, setErrorMessage] = useState<string>('');
-
-  // Results Popup States
   const [showResultsPopup, setShowResultsPopup] = useState<boolean>(false);
   const [examResult, setExamResult] = useState<{ score: number; passed: boolean } | null>(null);
 
-  // Check if limit is reached
-  const limitReached = slotsRemaining !== null && slotsRemaining <= 0;
+  // UI State
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
+  const [flaggedItems, setFlaggedItems] = useState<Record<string, boolean>>({});
+  const [currentIndex, setCurrentIndex] = useState<number>(0);
+  const [activeTier, setActiveTier] = useState<'easy' | 'medium' | 'hard'>('easy');
 
-  useEffect(() => {
-    savePersistedState('mockExam.examStatus', examStatus);
-    savePersistedState('mockExam.examId', examId);
-    savePersistedState('mockExam.allQuestions', allQuestions);
-    savePersistedState('mockExam.currentIndex', currentIndex);
-    savePersistedState('mockExam.activeTier', activeTier);
-    savePersistedState('mockExam.phaseEndTimestamp', phaseEndTimestamp);
-    savePersistedState('mockExam.secondsRemaining', secondsRemaining);
-    savePersistedState('mockExam.breakSecondsRemaining', breakSecondsRemaining);
-    savePersistedState('mockExam.pendingIndexAfterBreak', pendingIndexAfterBreak);
-    savePersistedState('mockExam.selectedAnswers', selectedAnswers);
-    savePersistedState('mockExam.flaggedItems', flaggedItems);
-    savePersistedState('mockExam.scoreReleaseInfo', scoreReleaseInfo);
-    savePersistedState('mockExam.slotsRemaining', slotsRemaining);
-    savePersistedState('mockExam.resetAt', resetAt);
-  }, [examStatus, examId, allQuestions, currentIndex, activeTier, phaseEndTimestamp, secondsRemaining, breakSecondsRemaining, pendingIndexAfterBreak, selectedAnswers, flaggedItems, scoreReleaseInfo, slotsRemaining, resetAt]);
+  // Timer state (display only - backend is source of truth)
+  const [secondsRemaining, setSecondsRemaining] = useState<number>(0);
+  const [breakSecondsRemaining, setBreakSecondsRemaining] = useState<number>(0);
+  const [isPolling, setIsPolling] = useState<boolean>(false);
 
-  // Fetch current limit status on mount
-  const fetchLimitStatus = async () => {
-    if (!uid) return;
+  // Use ReturnType<typeof setTimeout> instead of NodeJS.Timeout
+  const pollIntervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const breakIntervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // ==========================================
+  // POLLING SYSTEM - Backend is source of truth
+  // ==========================================
+
+  const fetchExamStatus = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/mock-board-exam/limit-status`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ uid })
-      });
+      const response = await fetch(`${API_BASE_URL}/api/mock-board-exam/status/${uid}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch exam status');
+      }
+      const data = await response.json();
+      
+      if (data.status === 'success') {
+        // Update session state from backend
+        setExamSession({
+          exam_id: data.exam_id || '',
+          exam_status: data.exam_status,
+          current_phase: data.current_phase || 1,
+          current_question_index: data.current_question_index || 0,
+          phase_status: data.phase_status || { easy: 'locked', medium: 'locked', hard: 'locked' },
+          break_active: data.break_active || false,
+          break_end_time: data.break_end_time || null,
+          window_start: data.window_start || null,
+          score: data.score || { correct: 0, total: 100, percentage: 0 },
+          weak_areas: data.weak_areas || [],
+          recommendation: data.recommendation || '',
+          slots_remaining: data.slots_remaining,
+          reset_at: data.reset_at
+        });
 
-      if (response.ok) {
-        const data: LimitStatusResponse = await response.json();
-        if (data.slots_remaining !== undefined) {
-          setSlotsRemaining(data.slots_remaining);
+        // Update UI state based on backend
+        if (data.exam_id && data.exam_id !== examId) {
+          setExamId(data.exam_id);
+          // Load questions if needed
+          if (data.exam_status === 'started' || data.exam_status === 'in_progress' || data.exam_status === 'break') {
+            await loadExamQuestions(data.exam_id);
+          }
         }
-        if (data.reset_at) {
-          setResetAt(data.reset_at);
+
+        // Handle status-specific logic
+        if (data.exam_status === 'break' && data.break_end_time) {
+          const breakEnd = new Date(data.break_end_time).getTime();
+          const now = Date.now();
+          const remaining = Math.max(0, Math.floor((breakEnd - now) / 1000));
+          setBreakSecondsRemaining(remaining);
+        }
+
+        if (data.exam_status === 'in_progress' || data.exam_status === 'started') {
+          // Check if we have phase timers
+          updatePhaseTimer(data);
+        }
+
+        // If exam is completed, show results
+        if (data.exam_status === 'completed') {
+          await fetchExamResults(data.exam_id);
         }
       }
     } catch (error) {
-      console.error('Failed to fetch limit status:', error);
+      console.error('Failed to fetch exam status:', error);
     }
   };
 
+  const loadExamQuestions = async (examId: string) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/mock-board-exam/questions/${examId}`);
+      if (!response.ok) {
+        throw new Error('Failed to load exam questions');
+      }
+      const data = await response.json();
+      if (data.status === 'success') {
+        setAllQuestions(data.questions || []);
+        // Update current index from session
+        if (examSession) {
+          setCurrentIndex(examSession.current_question_index || 0);
+          updateActiveTier(examSession.current_question_index || 0);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to load exam questions:', error);
+    }
+  };
+
+  const fetchExamResults = async (examId: string) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/mock-board-exam/results/${uid}/${examId}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch exam results');
+      }
+      const data = await response.json();
+      if (data.status === 'success') {
+        const percentage = data.score?.percentage || 0;
+        const passed = percentage >= 75;
+        setExamResult({ score: percentage, passed });
+        setShowResultsPopup(true);
+      }
+    } catch (error) {
+      console.error('Failed to fetch exam results:', error);
+    }
+  };
+
+  const updatePhaseTimer = (data: any) => {
+    // Calculate time remaining for current phase
+    // This would be based on the phase start time stored in the session
+    // For now, we'll use a simple countdown
+    if (data.current_phase) {
+      const phaseConfig = PHASE_CONFIG[data.current_phase as keyof typeof PHASE_CONFIG];
+      if (phaseConfig) {
+        // Set timer based on phase
+        // In production, this would come from the backend
+        setSecondsRemaining(5400); // Default 1.5 hours per phase
+      }
+    }
+  };
+
+  // ==========================================
+  // POLLING SETUP
+  // ==========================================
+
   useEffect(() => {
-    fetchLimitStatus();
-  }, []);
+    // Initial fetch
+    fetchExamStatus();
 
-  // Running Active Segment Countdown
-  useEffect(() => {
-    if (examStatus !== 'running') return;
+    // Start polling every 5 seconds
+    pollIntervalRef.current = setInterval(fetchExamStatus, 5000);
 
-    const updateRunningTimer = () => {
-      const remainingSeconds = phaseEndTimestamp > 0
-        ? Math.max(0, Math.ceil((phaseEndTimestamp - Date.now()) / 1000))
-        : 0;
-
-      setSecondsRemaining(remainingSeconds);
-      if (remainingSeconds <= 0) {
-        handleSegmentTimeout();
+    return () => {
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current);
+      }
+      if (breakIntervalRef.current) {
+        clearInterval(breakIntervalRef.current);
       }
     };
+  }, [uid]);
 
-    updateRunningTimer();
-    const timer = setInterval(updateRunningTimer, 1000);
-    return () => clearInterval(timer);
-  }, [examStatus, phaseEndTimestamp, activeTier, currentIndex]);
+  // ==========================================
+  // TIMER UPDATES (Display only)
+  // ==========================================
 
-  // Break Countdown Intermission Timer
   useEffect(() => {
-    if (examStatus !== 'break') return;
-
-    const updateBreakTimer = () => {
-      const remainingSeconds = phaseEndTimestamp > 0
-        ? Math.max(0, Math.ceil((phaseEndTimestamp - Date.now()) / 1000))
-        : 0;
-
-      setBreakSecondsRemaining(remainingSeconds);
-      if (remainingSeconds <= 0) {
-        setCurrentIndex(pendingIndexAfterBreak);
-        setExamStatus('running');
-        setPhaseEndTimestamp(Date.now() + BLOCK_TIME_SECONDS * 1000);
+    if (examSession?.exam_status === 'break' && examSession.break_end_time) {
+      // Clear any existing break interval
+      if (breakIntervalRef.current) {
+        clearInterval(breakIntervalRef.current);
       }
-    };
+      
+      breakIntervalRef.current = setInterval(() => {
+        const breakEnd = new Date(examSession.break_end_time!).getTime();
+        const now = Date.now();
+        const remaining = Math.max(0, Math.floor((breakEnd - now) / 1000));
+        setBreakSecondsRemaining(remaining);
+        if (remaining <= 0) {
+          // Break is over - refresh status
+          if (breakIntervalRef.current) {
+            clearInterval(breakIntervalRef.current);
+          }
+          fetchExamStatus();
+        }
+      }, 1000);
+      
+      return () => {
+        if (breakIntervalRef.current) {
+          clearInterval(breakIntervalRef.current);
+        }
+      };
+    }
+  }, [examSession?.break_end_time, examSession?.exam_status]);
 
-    updateBreakTimer();
-    const timer = setInterval(updateBreakTimer, 1000);
-    return () => clearInterval(timer);
-  }, [examStatus, phaseEndTimestamp, pendingIndexAfterBreak]);
+  // ==========================================
+  // HELPERS
+  // ==========================================
+
+  const updateActiveTier = (index: number) => {
+    if (index < 30) setActiveTier('easy');
+    else if (index < 60) setActiveTier('medium');
+    else setActiveTier('hard');
+  };
+
+  const getPhaseConfig = () => {
+    if (!examSession) return null;
+    return PHASE_CONFIG[examSession.current_phase as keyof typeof PHASE_CONFIG];
+  };
+
+  const getTierHeaderMeta = () => {
+    switch (activeTier) {
+      case 'easy': return { label: 'EASY TIERS (NP I & II)', range: 'Questions 1 - 30' };
+      case 'medium': return { label: 'MEDIUM TIERS (NP III)', range: 'Questions 31 - 60' };
+      case 'hard': return { label: 'HARD TIERS (NP IV & V)', range: 'Questions 61 - 100' };
+    }
+  };
+
+  const isPreviousDisabled = () => {
+    if (currentIndex === 0) return true;
+    if (activeTier === 'medium' && currentIndex === 30) return true;
+    if (activeTier === 'hard' && currentIndex === 60) return true;
+    return false;
+  };
 
   const formatTimer = (totalSeconds: number) => {
     const hrs = Math.floor(totalSeconds / 3600);
@@ -174,114 +292,146 @@ const MockBoardExam: React.FC = () => {
     return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
+  // ==========================================
+  // EXAM ACTIONS
+  // ==========================================
+
   const startUnifiedExam = async () => {
-    // Check if limit is reached
-    if (limitReached) {
-      const resetMsg = resetAt ? ` You can try again at ${resetAt}.` : ' Please try again later.';
-      setErrorMessage(`Mock Board Exam limit reached. You can take the exam once per 24-hour window.${resetMsg}`);
-      return;
-    }
+    if (!uid) return;
 
     setLoading(true);
     setErrorMessage('');
+
     try {
-      const res = await fetch(`${API_BASE_URL}/api/mock-board-exam/start`, {
+      const response = await fetch(`${API_BASE_URL}/api/mock-board-exam/start`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ uid })
       });
-      
-      const data = await res.json();
-      
-      // Check if limit is reached from response
-      if (res.status === 429) {
-        setSlotsRemaining(0);
-        if (data.reset_at) {
-          setResetAt(data.reset_at);
-          setErrorMessage(`Mock Board Exam limit reached. You can try again at ${data.reset_at}.`);
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        if (response.status === 429) {
+          setErrorMessage(data.detail || 'Exam limit reached. Please try again later.');
         } else {
-          setErrorMessage('Mock Board Exam limit reached. Please try again later.');
+          setErrorMessage(data.detail || 'Failed to start exam.');
         }
         setLoading(false);
         return;
       }
-      
-      if (res.ok) {
-        setAllQuestions(data.questions);
+
+      if (data.status === 'success') {
         setExamId(data.exam_id);
+        setAllQuestions(data.questions || []);
         setCurrentIndex(0);
         setActiveTier('easy');
         setSelectedAnswers({});
         setFlaggedItems({});
-        setPhaseEndTimestamp(Date.now() + BLOCK_TIME_SECONDS * 1000);
-        setSecondsRemaining(BLOCK_TIME_SECONDS);
-        
-        if (data.limit_remaining !== undefined) {
-          setSlotsRemaining(data.limit_remaining);
-        } else if (data.slots_remaining !== undefined) {
-          setSlotsRemaining(data.slots_remaining);
-        }
-        
-        if (data.reset_at) {
-          setResetAt(data.reset_at);
-        }
-        
-        setExamStatus('running');
-      } else {
-        setErrorMessage(data.detail || "Initialization error occurred.");
+        setExamSession({
+          ...examSession!,
+          exam_id: data.exam_id,
+          exam_status: 'started',
+          current_phase: 1,
+          current_question_index: 0,
+          phase_status: { easy: 'in_progress', medium: 'locked', hard: 'locked' },
+          break_active: false,
+          break_end_time: null,
+          window_start: new Date().toISOString(),
+          score: { correct: 0, total: 100, percentage: 0 },
+          weak_areas: [],
+          recommendation: ''
+        });
+        // Refresh status after starting
+        await fetchExamStatus();
       }
-    } catch (err) {
-      console.error(err);
-      setErrorMessage("Failed to connect to the examination service.");
+    } catch (error: any) {
+      setErrorMessage(error.message || 'Failed to connect to the examination service.');
     } finally {
       setLoading(false);
     }
   };
 
-  const navigateToQuestion = (index: number) => {
+  const navigateToQuestion = async (index: number) => {
     const targetQNum = index + 1;
+    const phaseConfig = getPhaseConfig();
+    if (!phaseConfig) return;
 
-    // Easy Tier Controls
-    if (activeTier === 'easy') {
-      if (targetQNum <= 30) {
-        setCurrentIndex(index);
-      } else if (targetQNum === 31) {
-        setPendingIndexAfterBreak(index);
-        triggerBreakInterval(600); // 10 Minutes rest 
-        setActiveTier('medium');
+    // Check if trying to go beyond current phase
+    if (targetQNum > phaseConfig.end) {
+      // Need to advance phase
+      await advancePhase();
+      return;
+    }
+
+    if (targetQNum < phaseConfig.start + 1 && index < 0) {
+      // Can't go back before phase start
+      return;
+    }
+
+    setCurrentIndex(index);
+    updateActiveTier(index);
+  };
+
+  const advancePhase = async () => {
+    if (!examId) return;
+
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/mock-board-exam/advance-phase`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid, exam_id: examId })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || 'Failed to advance phase');
       }
-    } 
-    // Medium Tier Controls
-    else if (activeTier === 'medium') {
-      if (targetQNum >= 31 && targetQNum <= 60) {
-        setCurrentIndex(index);
-      } else if (targetQNum === 61) {
-        setPendingIndexAfterBreak(index);
-        triggerBreakInterval(1200); // 20 Minutes rest
-        setActiveTier('hard');
+
+      if (data.exam_status === 'completed') {
+        // Exam is complete
+        await fetchExamResults(examId);
+      } else if (data.exam_status === 'break') {
+        // Break started
+        setExamSession({
+          ...examSession!,
+          exam_status: 'break',
+          break_active: true,
+          break_end_time: data.break_end_time
+        });
+        setBreakSecondsRemaining(data.break_duration_seconds || 600);
+        // Refresh status
+        await fetchExamStatus();
       }
-    } 
-    // Hard Tier Controls
-    else if (activeTier === 'hard') {
-      if (targetQNum >= 61 && targetQNum <= 100) {
-        setCurrentIndex(index);
-      }
+    } catch (error: any) {
+      setErrorMessage(error.message || 'Failed to advance phase');
+    } finally {
+      setLoading(false);
     }
   };
 
-  const triggerBreakInterval = (durationSeconds: number) => {
-    setBreakSecondsRemaining(durationSeconds);
-    setPhaseEndTimestamp(Date.now() + durationSeconds * 1000);
-    setExamStatus('break');
-  };
+  const handleSelectAnswer = async (questionId: string, answer: string) => {
+    if (!examId) return;
 
-  const handleSegmentTimeout = () => {
-    if (activeTier === 'easy') {
-      navigateToQuestion(30); 
-    } else if (activeTier === 'medium') {
-      navigateToQuestion(60); 
-    } else {
-      submitEntireExamForm();  
+    // Update local state
+    setSelectedAnswers(prev => ({ ...prev, [questionId]: answer }));
+
+    // Send to backend
+    try {
+      await fetch(`${API_BASE_URL}/api/mock-board-exam/submit-answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          uid,
+          exam_id: examId,
+          question_index: currentIndex,
+          answer
+        })
+      });
+    } catch (error) {
+      console.error('Failed to submit answer:', error);
     }
   };
 
@@ -290,157 +440,70 @@ const MockBoardExam: React.FC = () => {
 
     setLoading(true);
     setErrorMessage('');
+
     try {
-      const res = await fetch(`${API_BASE_URL}/api/mock-board-exam/submit`, {
+      const response = await fetch(`${API_BASE_URL}/api/mock-board-exam/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ uid, exam_id: examId, answers: selectedAnswers })
+        body: JSON.stringify({
+          uid,
+          exam_id: examId,
+          answers: selectedAnswers
+        })
       });
-      const data = await res.json();
-      
-      if (!res.ok) {
-        throw new Error(data.detail || "Submission failed.");
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || 'Submission failed.');
       }
 
-      // Legacy flow tracking configuration updates
-      const releaseDateStr = data.release_at ? new Date(data.release_at).toLocaleString() : new Date().toLocaleString();
-      setScoreReleaseInfo(releaseDateStr);
-      setExamStatus('deferred_lock');
-
-      // Calculate score from server response metrics
-      const scorePercent = (data.calculated_score / 100) * 100;
-      const passed = scorePercent >= 75;
-
-      // Mount modal tracking presentation metrics
+      // Show results
       setExamResult({
-        score: Math.round(scorePercent),
-        passed
+        score: data.percentage || 0,
+        passed: data.passed || false
       });
       setShowResultsPopup(true);
 
-      // Dispatch tracking configurations to active listener layouts
+      // Dispatch event for dashboard
       window.dispatchEvent(new CustomEvent('exam-submitted', {
-        detail: { uid: localStorage.getItem('user_uid'), score: scorePercent }
+        detail: { uid, score: data.percentage || 0 }
       }));
 
     } catch (err: any) {
-      console.error(err);
-      setErrorMessage(err.message || "Failed to connect to the examination service.");
+      setErrorMessage(err.message || 'Failed to submit exam.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleResultsPopupContinue = async () => {
+  const handleResultsPopupContinue = () => {
     setShowResultsPopup(false);
-    
-    // Reset layout structural properties safely
-    setExamId('');
-    setSelectedAnswers({});
-    setAllQuestions([]);
-    setErrorMessage('');
-    
-    // Redirect navigation contexts
     navigate('/dashboard');
   };
 
-  const resetScoreCountdown = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/mock-board-exam/reset-score-release`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ uid, exam_id: examId })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        const releaseDateStr = new Date(data.release_at).toLocaleString();
-        setScoreReleaseInfo(releaseDateStr);
-        alert('Score countdown has been reset! Results are now available immediately.');
-      } else {
-        alert(data.detail || "Failed to reset score countdown.");
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Failed to connect to the examination service.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  // ==========================================
+  // RENDER HELPERS
+  // ==========================================
 
-  const resetExamEntirely = async () => {
-    if (!window.confirm('This will completely reset your exam data and allow you to start a new exam. Are you sure?')) {
-      return;
-    }
-    
-    setLoading(true);
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/mock-board-exam/reset-exam-entirely`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ uid })
-      });
-      if (res.ok) {
-        setExamStatus('selection');
-        setExamId('');
-        setAllQuestions([]);
-        setCurrentIndex(0);
-        setActiveTier('easy');
-        setPhaseEndTimestamp(0);
-        setSecondsRemaining(BLOCK_TIME_SECONDS);
-        setBreakSecondsRemaining(0);
-        setPendingIndexAfterBreak(0);
-        setSelectedAnswers({});
-        setFlaggedItems({});
-        setScoreReleaseInfo('');
-        setSlotsRemaining(null);
-        setResetAt(null);
-        setErrorMessage('');
-        
-        Object.keys(localStorage).forEach(key => {
-          if (key.startsWith('mockExam.')) {
-            localStorage.removeItem(key);
-          }
-        });
-        
-        alert('Exam has been completely reset! You can now start a new exam.');
-        navigate('/dashboard');
-      } else {
-        const data = await res.json();
-        alert(data.detail || "Failed to reset exam.");
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Failed to connect to the examination service.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const getTierHeaderMeta = () => {
-    switch (activeTier) {
-      case 'easy': return { label: "EASY TIERS (NP I & II)", range: "Questions 1 - 30" };
-      case 'medium': return { label: "MEDIUM TIERS (NP III)", range: "Questions 31 - 60" };
-      case 'hard': return { label: "HARD TIERS (NP IV & V)", range: "Questions 61 - 100" };
-    }
-  };
-
-  const isPreviousDisabled = () => {
-    if (currentIndex === 0) return true;
-    if (activeTier === 'medium' && currentIndex === 30) return true; 
-    if (activeTier === 'hard' && currentIndex === 60) return true;   
-    return false;
-  };
-
-  // Get the display message for the limit
   const getLimitDisplayMessage = () => {
-    if (limitReached && resetAt) {
-      return `Resets at ${resetAt}`;
+    if (!examSession) return '1 / 1';
+    if (examSession.exam_status === 'locked' && examSession.reset_at) {
+      return `Resets at ${examSession.reset_at}`;
     }
-    return `${slotsRemaining !== null ? slotsRemaining : 1} / 1`;
+    const remaining = examSession.slots_remaining !== undefined ? examSession.slots_remaining : 1;
+    return `${remaining} / 1`;
   };
 
-  if (examStatus === 'selection') {
+  const isLimitReached = examSession?.exam_status === 'locked' || 
+    (examSession?.slots_remaining !== undefined && examSession.slots_remaining <= 0);
+
+  // ==========================================
+  // RENDER
+  // ==========================================
+
+  // Selection State
+  if (!examSession || examSession.exam_status === 'available' || examSession.exam_status === 'locked') {
     return (
       <div className="exam-selection-viewport">
         <header className="quiz-action-header">
@@ -450,13 +513,13 @@ const MockBoardExam: React.FC = () => {
         </header>
         <h2>Comprehensive Mock Board Exam</h2>
         <p className="subtitle">100 items unified questions across three difficulty levels.</p>
-        
+
         {errorMessage && (
           <div className="exam-terminal-alert error">
             {errorMessage}
           </div>
         )}
-        
+
         <div className="session-cards-wrapper">
           <div className="session-card">
             <h3>Coverage of the Exam</h3>
@@ -465,32 +528,32 @@ const MockBoardExam: React.FC = () => {
               • <b>31 - 60 | Medium:</b> (NP III) - Medical-Surgical Nursing <i>(after 10 minutes break)</i><br/>
               • <b>61 - 100 | Hard:</b> (NP IV & V) - Medical-Surgical Nursing with Psychiatric Nursing Concepts <i>(after 20 minutes break)</i>
             </span>
-            
+
             <p className="exam-slots-count-meta" style={{ marginTop: '15px', color: '#94a3b8' }}>
               Attempts Remaining: <strong>{getLimitDisplayMessage()}</strong>
-              {limitReached && <span style={{ color: '#ef4444', marginLeft: '8px' }}> ⚠️ Limit Reached</span>}
+              {isLimitReached && <span style={{ color: '#ef4444', marginLeft: '8px' }}> ⚠️ Limit Reached</span>}
             </p>
-            
+
             <p className="exam-simple-notice">
               <strong>Notice:</strong> Once you skip a section, you cannot return to it. Take a deep breath and focus before beginning.
             </p>
-            
-             <button 
-               className={`start-exam-action-btn ${limitReached ? 'disabled-state' : ''}`}
-               onClick={startUnifiedExam}
-               disabled={loading || limitReached}
-             >
-               {loading ? 'Launching...' : limitReached ? 'Limit Reached' : 'Launch Comprehensive Board'}
-             </button>
+
+            <button
+              className={`start-exam-action-btn ${isLimitReached ? 'disabled-state' : ''}`}
+              onClick={startUnifiedExam}
+              disabled={loading || isLimitReached}
+            >
+              {loading ? 'Launching...' : isLimitReached ? 'Limit Reached' : 'Launch Comprehensive Board'}
+            </button>
           </div>
         </div>
-        
+
         <div className="exam-external-notice">
           <div className="exam-external-notice-icon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="8" x2="12" y2="12"></line>
-              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
             </svg>
           </div>
           <p className="exam-external-notice-text">
@@ -501,7 +564,8 @@ const MockBoardExam: React.FC = () => {
     );
   }
 
-  if (examStatus === 'break') {
+  // Break State
+  if (examSession.exam_status === 'break') {
     return (
       <div className="exam-status-lockout-center">
         <div className="lockout-card">
@@ -509,36 +573,45 @@ const MockBoardExam: React.FC = () => {
           <p>Segment completed successfully. Relax your focus before loading the next tier setup.</p>
           <div className="break-timer-digits">{formatTimer(breakSecondsRemaining)}</div>
           <p className="disclaimer-note">The next challenge block automatically unlocks when the countdown ends.</p>
+          <button
+            className="start-exam-action-btn"
+            onClick={() => fetchExamStatus()}
+            disabled={breakSecondsRemaining > 0}
+          >
+            {breakSecondsRemaining > 0 ? 'Waiting...' : 'Continue to Next Phase'}
+          </button>
         </div>
       </div>
     );
   }
 
-  if (examStatus === 'deferred_lock') {
+  // Completed State
+  if (examSession.exam_status === 'completed') {
     return (
       <div className="exam-status-lockout-center">
         <div className="lockout-card secure-lock">
-          <div className="icon-clock">🔒</div>
-          <h2>Form Submission Successful</h2>
-          <p>Your answers have been securely logged. Your full 100-question response is under background evaluation.</p>
-          <div className="score-reveal-pill">Results Release Target: {scoreReleaseInfo}</div>
+          <div className="icon-clock">📊</div>
+          <h2>Exam Completed</h2>
+          <p>Your results are ready.</p>
+          <div className="score-reveal-pill">
+            Score: {examSession.score?.percentage || 0}%
+          </div>
+          {examSession.weak_areas && examSession.weak_areas.length > 0 && (
+            <div className="weak-areas-summary">
+              <h4>Areas to Improve</h4>
+              <ul>
+                {examSession.weak_areas.map((area, i) => (
+                  <li key={i}>
+                    <strong>{area.subject}</strong> - {area.percent}% of mistakes
+                  </li>
+                ))}
+              </ul>
+              <p className="recommendation-text">{examSession.recommendation}</p>
+            </div>
+          )}
           <div className="exam-button-group">
-            <button 
-              className="return-dashboard-btn" 
-              onClick={resetScoreCountdown}
-              disabled={loading}
-            >
-              {loading ? "Resetting..." : "⚡ View Scores Now"}
-            </button>
-            <button 
-              className="return-dashboard-btn exam-btn-reset" 
-              onClick={resetExamEntirely}
-              disabled={loading}
-            >
-              {loading ? "Resetting..." : "🔄 Reset Exam Completely"}
-            </button>
-            <button 
-              className="return-dashboard-btn exam-btn-back" 
+            <button
+              className="return-dashboard-btn exam-btn-back"
               onClick={() => navigate('/dashboard')}
             >
               Back to Dashboard
@@ -551,15 +624,20 @@ const MockBoardExam: React.FC = () => {
             score={examResult.score}
             passed={examResult.passed}
             onContinue={handleResultsPopupContinue}
+            weakAreas={examSession.weak_areas}
+            recommendation={examSession.recommendation}
           />
         )}
       </div>
     );
   }
 
+  // In Progress State
   const currentQuestion = allQuestions[currentIndex];
   const isFlagged = flaggedItems[currentQuestion?.id];
   const tierMeta = getTierHeaderMeta();
+  const phaseConfig = getPhaseConfig();
+  const isLastQuestion = phaseConfig && currentIndex >= phaseConfig.end - 1;
 
   return (
     <div className="board-exam-workspace-container">
@@ -568,16 +646,13 @@ const MockBoardExam: React.FC = () => {
           &larr; Back to Dashboard
         </button>
       </header>
-      {slotsRemaining !== null && slotsRemaining <= 1 && !limitReached && (
-        <div className="limit-info-banner">
-          ⚠️ Daily Limit: Only {slotsRemaining} attempt remaining.
-        </div>
-      )}
-      {limitReached && (
+
+      {isLimitReached && (
         <div className="limit-info-banner limit-reached-banner">
-          ⚠️ Limit reached. {resetAt ? `Resets at ${resetAt}` : 'Please try again later.'}
+          ⚠️ Limit reached. {examSession.reset_at ? `Resets at ${examSession.reset_at}` : 'Please try again later.'}
         </div>
       )}
+
       <header className="board-exam-meta-header">
         <div className="meta-left">
           <span className="exam-pill-badge">{tierMeta.label}</span>
@@ -594,9 +669,9 @@ const MockBoardExam: React.FC = () => {
       <div className="board-exam-workspace-split">
         <div className="board-question-main-frame">
           <div className="question-content-header-row">
-            <button 
+            <button
               className={`flag-toggle-action ${isFlagged ? 'active-flagged' : ''}`}
-              onClick={() => setFlaggedItems(prev => ({ ...prev, [currentQuestion.id]: !prev[currentQuestion.id] }))}
+              onClick={() => setFlaggedItems(prev => ({ ...prev, [currentQuestion?.id]: !prev[currentQuestion?.id] }))}
             >
               🚩 {isFlagged ? 'Flagged' : 'Flag Question'}
             </button>
@@ -611,10 +686,10 @@ const MockBoardExam: React.FC = () => {
               Object.entries(currentQuestion.options).map(([key, val]) => {
                 const isSelected = selectedAnswers[currentQuestion.id] === key;
                 return (
-                  <div 
-                    key={key} 
+                  <div
+                    key={key}
                     className={`shading-option-row ${isSelected ? 'shaded-selected' : ''}`}
-                    onClick={() => setSelectedAnswers(prev => ({ ...prev, [currentQuestion.id]: key }))}
+                    onClick={() => handleSelectAnswer(currentQuestion.id, key)}
                   >
                     <div className="bullet-circle-indicator"><div className="inner-filled-dot"></div></div>
                     <span className="option-letter">{key}.</span>
@@ -628,7 +703,7 @@ const MockBoardExam: React.FC = () => {
           </div>
 
           <footer className="workspace-pagination-footer">
-            <button 
+            <button
               className="footer-nav-btn"
               onClick={() => navigateToQuestion(currentIndex - 1)}
               disabled={isPreviousDisabled()}
@@ -636,12 +711,16 @@ const MockBoardExam: React.FC = () => {
               &larr; Prev
             </button>
 
-            {currentIndex === allQuestions.length - 1 ? (
-              <button className="footer-submit-action-btn" onClick={submitEntireExamForm} disabled={loading}>
-                {loading ? "Securing Exam..." : "Complete & Submit Form"}
+            {isLastQuestion ? (
+              <button
+                className="footer-submit-action-btn"
+                onClick={submitEntireExamForm}
+                disabled={loading}
+              >
+                {loading ? 'Submitting...' : 'Complete & Submit Form'}
               </button>
             ) : (
-              <button 
+              <button
                 className="footer-nav-btn next-action-btn"
                 onClick={() => navigateToQuestion(currentIndex + 1)}
               >
@@ -653,11 +732,11 @@ const MockBoardExam: React.FC = () => {
 
         <aside className="board-bullets-navigator-aside">
           <h4 className="navigator-title-custom">
-            {activeTier === 'easy' && `NP I & II Matrix (1 - 30)`}
-            {activeTier === 'medium' && `NP III Matrix (31 - 60)`}
-            {activeTier === 'hard' && `NP IV & V Matrix (61 - 100)`}
+            {activeTier === 'easy' && 'NP I & II Matrix (1 - 30)'}
+            {activeTier === 'medium' && 'NP III Matrix (31 - 60)'}
+            {activeTier === 'hard' && 'NP IV & V Matrix (61 - 100)'}
           </h4>
-          
+
           <div className="bullets-grid-container">
             {allQuestions
               .map((q, idx) => ({ q, originalIndex: idx }))
@@ -679,7 +758,7 @@ const MockBoardExam: React.FC = () => {
                 else if (hasAnswer) cellClass = 'cell-shaded';
 
                 return (
-                  <button 
+                  <button
                     key={q.id}
                     className={`matrix-bullet-cell ${cellClass}`}
                     onClick={() => navigateToQuestion(originalIndex)}

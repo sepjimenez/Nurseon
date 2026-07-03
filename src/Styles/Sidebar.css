@@ -221,3 +221,104 @@
     from { opacity: 0; transform: translateY(-4px); }
     to { opacity: 1; transform: translateY(0); }
 }
+
+/* Sidebar Exam Status Card */
+.sidebar-exam-countdown-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 12px;
+    margin: 8px 0;
+    background: rgba(59, 130, 246, 0.08);
+    border: 1px solid rgba(59, 130, 246, 0.15);
+    border-radius: 10px;
+    animation: fadeIn 0.3s ease-out;
+}
+
+.countdown-header {
+    display: flex;
+    align-items: center;
+}
+
+.countdown-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-heading);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.countdown-content {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.status-row {
+    display: flex;
+    align-items: center;
+}
+
+.status-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-heading);
+}
+
+.countdown-timer {
+    font-size: 16px;
+    font-weight: 800;
+    color: #3b82f6;
+    font-family: 'Courier New', monospace;
+    letter-spacing: 0.05em;
+}
+
+.countdown-meta {
+    font-size: 10px;
+    color: var(--text-nav);
+    opacity: 0.6;
+    margin-top: 2px;
+}
+
+/* Status dot animation */
+.status-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 8px;
+    animation: pulse-dot 2s infinite;
+}
+
+@keyframes pulse-dot {
+    0% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+    100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Dark mode support for sidebar exam card */
+.dark .sidebar-exam-countdown-card,
+[data-theme='dark'] .sidebar-exam-countdown-card {
+    background: rgba(59, 130, 246, 0.05);
+    border-color: rgba(59, 130, 246, 0.1);
+}
+
+.dark .countdown-title,
+[data-theme='dark'] .countdown-title {
+    color: #e2e8f0;
+}
+
+.dark .status-label,
+[data-theme='dark'] .status-label {
+    color: #e2e8f0;
+}
+
+.dark .countdown-meta,
+[data-theme='dark'] .countdown-meta {
+    color: #94a3b8;
+}   
