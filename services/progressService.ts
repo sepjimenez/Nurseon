@@ -138,7 +138,7 @@ export async function updateCaseStudyProgress(uid: string, difficulty: string, s
     }
 }
 
-export async function updateQuizProgress(uid: string, score: number, questionsAnswered: number): Promise<boolean> {
+export async function updateQuizProgress(uid: string, score: number, questionsAnswered: number, correctCount: number): Promise<boolean> {
     try {
         const response = await fetch(`${API_BASE_URL}/api/progress/update-quiz`, {
             method: 'POST',
@@ -146,7 +146,8 @@ export async function updateQuizProgress(uid: string, score: number, questionsAn
             body: JSON.stringify({ 
                 uid, 
                 score, 
-                questions_answered: questionsAnswered 
+                questions_answered: questionsAnswered,
+                correct_count: correctCount // Direct integer value that ticks up the 50 max progress pool
             })
         });
 
@@ -169,7 +170,7 @@ export async function updateQuizProgress(uid: string, score: number, questionsAn
 
         // Also dispatch quiz-generated event for dashboard
         window.dispatchEvent(new CustomEvent('quiz-generated', {
-            detail: { uid, score, questions_answered: questionsAnswered }
+            detail: { uid, score, questions_answered: questionsAnswered, correct_count: correctCount }
         }));
 
         return true;

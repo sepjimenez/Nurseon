@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import '../../Styles/PagesStyle/CaseStudies.css';
 import { loadPersistedState, savePersistedState } from '../../utils/persistence';
 import { API_BASE_URL } from '../../config/api.config';
+import { updateCaseStudyProgress } from '../../../services/progressService'; // Clean reference to service wrapper
 
 interface PatientCase {
   patient_name: string;
@@ -43,10 +44,11 @@ const CaseStudies: React.FC = () => {
   const navigate = useNavigate();
   const terminalEndRef = useRef<HTMLDivElement | null>(null);
 
-  // Check if limit is reached
   const limitReached = slotsRemaining !== null && slotsRemaining <= 0;
 
-  // Persist state changes
+  // ==========================================
+  // PERSISTENCE
+  // ==========================================
   useEffect(() => {
     savePersistedState('caseStudies.topic', topic);
     savePersistedState('caseStudies.difficulty', difficulty);
@@ -57,56 +59,18 @@ const CaseStudies: React.FC = () => {
     savePersistedState('caseStudies.evaluationResult', evaluationResult);
   }, [topic, difficulty, slotsRemaining, resetAt, activeCase, studentReply, evaluationResult]);
 
-  // Scroll to bottom when new content appears
+  // ==========================================
+  // SCROLL ANCHOR LIFE LIFE-CYCLE
+  // ==========================================
   useEffect(() => {
     if (terminalEndRef.current) {
       terminalEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
   }, [activeCase, evaluating, evaluationResult]);
 
-  // Update progress in the backend
-  const updateProgress = async (uid: string, difficulty: string, score: number) => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/progress/update-case-study`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          uid, 
-          difficulty, 
-          score 
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        console.error('Failed to update progress:', errorData);
-        return false;
-      }
-
-      const data = await response.json();
-      console.log('Progress updated:', data);
-      
-      // Update slots remaining if returned
-      if (data.slots_remaining !== undefined) {
-        setSlotsRemaining(data.slots_remaining);
-      }
-      if (data.reset_at) {
-        setResetAt(data.reset_at);
-      }
-      
-      // Dispatch event to refresh dashboard
-      window.dispatchEvent(new CustomEvent('refresh-progress', {
-        detail: { uid }
-      }));
-      
-      return true;
-    } catch (error) {
-      console.error('Error updating progress:', error);
-      return false;
-    }
-  };
-
-  // Fetch current limit status on mount
+  // ==========================================
+  // FETCH LIMIT STATUS ON MOUNT
+  // ==========================================
   const fetchLimitStatus = async () => {
     const uid = localStorage.getItem('user_uid');
     if (!uid) return;
@@ -136,10 +100,12 @@ const CaseStudies: React.FC = () => {
     fetchLimitStatus();
   }, []);
 
+  // ==========================================
+  // GENERATE CASE
+  // ==========================================
   const handleGenerateCase = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Check if limit is reached
     if (limitReached) {
       const resetMessage = resetAt ? ` You can try again at ${resetAt}.` : ' Please try again later.';
       setErrorMessage(`Case Study limit reached.${resetMessage}`);
@@ -169,7 +135,6 @@ const CaseStudies: React.FC = () => {
 
       const data = await response.json();
 
-      // Check if limit is reached from response
       if (response.status === 429) {
         setSlotsRemaining(0);
         if (data.reset_at) {
@@ -188,7 +153,6 @@ const CaseStudies: React.FC = () => {
 
       setActiveCase(data.case);
       
-      // Update slots remaining
       if (data.slots_remaining !== undefined) {
         setSlotsRemaining(data.slots_remaining);
       }
@@ -202,6 +166,9 @@ const CaseStudies: React.FC = () => {
     }
   };
 
+  // ==========================================
+  // ASSESS RESPONSE & COMMIT METRICS
+  // ==========================================
   const handleSendResponse = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!studentReply.trim() || !activeCase || evaluating) return;
@@ -234,12 +201,22 @@ const CaseStudies: React.FC = () => {
 
       setEvaluationResult(data.evaluation);
 
-      // Update progress after successful evaluation
+      // Refactored Progress Update Pipeline to use progressService utility
       if (data.evaluation && data.evaluation.score_percentage !== undefined) {
-        await updateProgress(uid, difficulty, data.evaluation.score_percentage);
+        const updateResult = await updateCaseStudyProgress(uid, difficulty, data.evaluation.score_percentage);
+        
+        // Use central return parameters to keep UI parameters reactive
+        if (updateResult.success) {
+          if (updateResult.slotsRemaining !== undefined) {
+            setSlotsRemaining(updateResult.slotsRemaining);
+          }
+          if (updateResult.reset_at) {
+            setResetAt(updateResult.reset_at);
+          }
+        }
       }
 
-      // Dispatch event for any other listeners
+      // Keep external completion dispatches alive
       window.dispatchEvent(new CustomEvent('case-completed', {
         detail: { 
           uid, 
@@ -261,10 +238,8 @@ const CaseStudies: React.FC = () => {
     setStudentReply('');
     setTopic('');
     setErrorMessage('');
-    // Don't reset slotsRemaining - it should persist
   };
 
-  // Get the display message for the limit
   const getLimitDisplayMessage = () => {
     if (limitReached && resetAt) {
       return `Resets at ${resetAt}`;
