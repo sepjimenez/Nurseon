@@ -19,13 +19,26 @@ const NursingCarePlan: React.FC = () => {
   const [editName, setEditName] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
 
-  // Auto-save timer - Fixed: Use ReturnType<typeof setTimeout>
+  // Auto-save timer
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFirstLoad = useRef(true);
 
-  // Load care plans
-  // Load care plans
-const loadCarePlans = useCallback(async () => {
+  // Load specific care plan details
+  const loadCarePlan = async (id: string) => {
+    if (!uid) return;
+    try {
+      setLoading(true);
+      const plan = await carePlanService.getCarePlan(uid, id);
+      setCurrentPlan(plan);
+    } catch (err: any) {
+      setError(err.message || 'Failed to load care plan');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Load care plans index list
+  const loadCarePlans = useCallback(async () => {
     if (!uid) {
       setLoading(false);
       return;
@@ -37,38 +50,22 @@ const loadCarePlans = useCallback(async () => {
       if (response.status === 'success' && response.care_plans) {
         setCarePlans(response.care_plans);
         
-        // Load most recent plan if none selected
+        // Auto-load most recent plan if none is selected
         if (!currentPlan && response.care_plans.length > 0) {
           const mostRecent = response.care_plans[0];
           await loadCarePlan(mostRecent.id);
         }
       } else {
-        // If no plans exist, just show empty state
         setCarePlans([]);
       }
     } catch (err: any) {
       console.error('Load care plans error:', err);
-      // Don't show error for empty state - just set empty array
       setCarePlans([]);
       setError('');
     } finally {
       setLoading(false);
     }
-  }, [uid]);
-  // Load a specific care plan
-  const loadCarePlan = async (id: string) => {
-    if (!uid) return;
-
-    try {
-      setLoading(true);
-      const plan = await carePlanService.getCarePlan(uid, id);
-      setCurrentPlan(plan);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load care plan');
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [uid, currentPlan]);
 
   // Create new care plan
   const createNewPlan = async () => {
@@ -96,7 +93,7 @@ const loadCarePlans = useCallback(async () => {
     }
   };
 
-  // Auto-save function
+  // Auto-save logic backend sync
   const autoSave = useCallback(async () => {
     if (!currentPlan || !uid) return;
 
@@ -104,7 +101,7 @@ const loadCarePlans = useCallback(async () => {
       setSaving(true);
       const { id, ...updateData } = currentPlan;
       await carePlanService.autoSave(uid, id, updateData);
-      // Update the care plan in the list
+      
       setCarePlans(prev => 
         prev.map(p => 
           p.id === id 
@@ -119,7 +116,7 @@ const loadCarePlans = useCallback(async () => {
     }
   }, [currentPlan, uid]);
 
-  // Debounced auto-save on changes
+  // Debounced execution hook tracking care plan contents mutations
   useEffect(() => {
     if (isFirstLoad.current) {
       isFirstLoad.current = false;
@@ -139,10 +136,17 @@ const loadCarePlans = useCallback(async () => {
         clearTimeout(autoSaveTimer.current);
       }
     };
-  }, [currentPlan?.assessment, currentPlan?.diagnosis, currentPlan?.planning, 
-      currentPlan?.implementation, currentPlan?.rationale, currentPlan?.evaluation, autoSave]);
+  }, [
+    currentPlan?.assessment, 
+    currentPlan?.diagnosis, 
+    currentPlan?.planning, 
+    currentPlan?.implementation, 
+    currentPlan?.rationale, 
+    currentPlan?.evaluation, 
+    autoSave
+  ]);
 
-  // Initial load
+  // Initial dashboard mounting effect hook
   useEffect(() => {
     loadCarePlans();
     return () => {
@@ -152,13 +156,13 @@ const loadCarePlans = useCallback(async () => {
     };
   }, []);
 
-  // Handle field changes
+  // Handle local text inputs changes
   const handleFieldChange = (field: keyof CarePlan, value: string) => {
     if (!currentPlan) return;
     setCurrentPlan({ ...currentPlan, [field]: value });
   };
 
-  // Handle rename
+  // Handle document renaming operations
   const handleRename = async () => {
     if (!currentPlan || !uid || !editName.trim()) return;
 
@@ -179,40 +183,48 @@ const loadCarePlans = useCallback(async () => {
     }
   };
 
-  // Handle duplicate
-  const handleDuplicate = async () => {
-    if (!currentPlan || !uid) return;
+  // Handle target file replication
+  const handleDuplicate = async (planId: string) => {
+    if (!uid) return;
 
     try {
-      const newPlan = await carePlanService.duplicateCarePlan(uid, currentPlan.id);
-      setCarePlans(prev => [newPlan, ...prev]);
+      const newPlan = await carePlanService.duplicateCarePlan(uid, planId);
+      if (newPlan) {
+        setCarePlans(prev => [newPlan, ...prev]);
+        setCurrentPlan(newPlan);
+      }
     } catch (err: any) {
       setError(err.message || 'Failed to duplicate care plan');
     }
   };
 
-  // Handle delete
+  // Functional state wrapper for deletion 
   const handleDelete = async (id: string) => {
     if (!uid) return;
 
     try {
       await carePlanService.deleteCarePlan(uid, id);
-      setCarePlans(prev => prev.filter(p => p.id !== id));
-      if (currentPlan?.id === id) {
-        const remaining = carePlans.filter(p => p.id !== id);
-        if (remaining.length > 0) {
-          await loadCarePlan(remaining[0].id);
-        } else {
-          setCurrentPlan(null);
+      
+      setCarePlans(prevPlans => {
+        const remaining = prevPlans.filter(p => p.id !== id);
+        
+        if (currentPlan?.id === id) {
+          if (remaining.length > 0) {
+            loadCarePlan(remaining[0].id);
+          } else {
+            setCurrentPlan(null);
+          }
         }
-      }
+        return remaining;
+      });
+      
       setShowDeleteConfirm(null);
     } catch (err: any) {
       setError(err.message || 'Failed to delete care plan');
     }
   };
 
-  // Handle toggle favorite
+  // Handle toggle favorites attributes
   const handleToggleFavorite = async (id: string) => {
     if (!uid) return;
 
@@ -249,8 +261,9 @@ const loadCarePlans = useCallback(async () => {
     return new Date(b.last_opened).getTime() - new Date(a.last_opened).getTime();
   });
 
-  // Format relative time
+  // Format relative elapsed metrics display textual markers
   const formatRelativeTime = (dateStr: string) => {
+    if (!dateStr) return 'N/A';
     const date = new Date(dateStr);
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
@@ -273,16 +286,10 @@ const loadCarePlans = useCallback(async () => {
         </button>
         <h1 className="ncp-title">Nursing Care Plan</h1>
         <div className="ncp-header-actions">
-          <button 
-            className="ncp-btn ncp-btn-primary"
-            onClick={createNewPlan}
-          >
+          <button className="ncp-btn ncp-btn-primary" onClick={createNewPlan}>
             + New Care Plan
           </button>
-          <button 
-            className="ncp-btn ncp-btn-secondary"
-            onClick={() => setShowHistory(!showHistory)}
-          >
+          <button className="ncp-btn ncp-btn-secondary" onClick={() => setShowHistory(!showHistory)}>
             {showHistory ? 'Hide History' : 'Show History'}
           </button>
         </div>
@@ -296,7 +303,7 @@ const loadCarePlans = useCallback(async () => {
       )}
 
       <div className="ncp-layout">
-        {/* History Panel */}
+        {/* History Sidebar Panel Layout Grid Column */}
         {showHistory && (
           <div className="ncp-history-panel">
             <div className="ncp-search">
@@ -315,10 +322,7 @@ const loadCarePlans = useCallback(async () => {
               ) : sortedPlans.length === 0 ? (
                 <div className="ncp-empty">
                   <p>No care plans found</p>
-                  <button 
-                    className="ncp-btn ncp-btn-primary"
-                    onClick={createNewPlan}
-                  >
+                  <button className="ncp-btn ncp-btn-primary" onClick={createNewPlan}>
                     Create your first care plan
                   </button>
                 </div>
@@ -348,10 +352,7 @@ const loadCarePlans = useCallback(async () => {
                           className="ncp-history-btn duplicate"
                           onClick={(e) => {
                             e.stopPropagation();
-                            // Duplicate the current plan
-                            if (currentPlan) {
-                              handleDuplicate();
-                            }
+                            handleDuplicate(plan.id);
                           }}
                         >
                           📋
@@ -380,11 +381,10 @@ const loadCarePlans = useCallback(async () => {
           </div>
         )}
 
-        {/* Editor */}
+        {/* Form Interactive Editor Main View Window */}
         <div className="ncp-editor">
           {currentPlan ? (
             <>
-              {/* Patient Name / Title */}
               <div className="ncp-editor-header">
                 {editingId === currentPlan.id ? (
                   <form 
@@ -431,7 +431,7 @@ const loadCarePlans = useCallback(async () => {
                       </button>
                       <button
                         className="ncp-btn ncp-btn-secondary"
-                        onClick={handleDuplicate}
+                        onClick={() => handleDuplicate(currentPlan.id)}
                       >
                         Duplicate
                       </button>
@@ -450,72 +450,66 @@ const loadCarePlans = useCallback(async () => {
                 {saving && <span className="ncp-saving">Saving...</span>}
               </div>
 
-              {/* Assessment */}
               <div className="ncp-section">
                 <label className="ncp-section-label">Assessment</label>
                 <textarea
                   className="ncp-textarea"
-                  value={currentPlan.assessment}
+                  value={currentPlan.assessment || ''}
                   onChange={(e) => handleFieldChange('assessment', e.target.value)}
                   placeholder="Enter your assessment findings..."
                   rows={4}
                 />
               </div>
 
-              {/* Diagnosis */}
               <div className="ncp-section">
                 <label className="ncp-section-label">Nursing Diagnosis</label>
                 <textarea
                   className="ncp-textarea"
-                  value={currentPlan.diagnosis}
+                  value={currentPlan.diagnosis || ''}
                   onChange={(e) => handleFieldChange('diagnosis', e.target.value)}
                   placeholder="Enter nursing diagnosis..."
                   rows={3}
                 />
               </div>
 
-              {/* Planning */}
               <div className="ncp-section">
                 <label className="ncp-section-label">Planning</label>
                 <textarea
                   className="ncp-textarea"
-                  value={currentPlan.planning}
+                  value={currentPlan.planning || ''}
                   onChange={(e) => handleFieldChange('planning', e.target.value)}
                   placeholder="Enter your plan of care..."
                   rows={4}
                 />
               </div>
 
-              {/* Implementation */}
               <div className="ncp-section">
                 <label className="ncp-section-label">Implementation</label>
                 <textarea
                   className="ncp-textarea"
-                  value={currentPlan.implementation}
+                  value={currentPlan.implementation || ''}
                   onChange={(e) => handleFieldChange('implementation', e.target.value)}
                   placeholder="Enter implementation details..."
                   rows={4}
                 />
               </div>
 
-              {/* Rationale */}
               <div className="ncp-section">
                 <label className="ncp-section-label">Scientific Rationale</label>
                 <textarea
                   className="ncp-textarea"
-                  value={currentPlan.rationale}
+                  value={currentPlan.rationale || ''}
                   onChange={(e) => handleFieldChange('rationale', e.target.value)}
                   placeholder="Enter scientific rationale..."
                   rows={3}
                 />
               </div>
 
-              {/* Evaluation */}
               <div className="ncp-section">
                 <label className="ncp-section-label">Evaluation</label>
                 <textarea
                   className="ncp-textarea"
-                  value={currentPlan.evaluation}
+                  value={currentPlan.evaluation || ''}
                   onChange={(e) => handleFieldChange('evaluation', e.target.value)}
                   placeholder="Enter evaluation..."
                   rows={3}
@@ -526,10 +520,7 @@ const loadCarePlans = useCallback(async () => {
             <div className="ncp-empty-editor">
               <h2>No Care Plan Selected</h2>
               <p>Create a new care plan or select one from the history panel.</p>
-              <button 
-                className="ncp-btn ncp-btn-primary"
-                onClick={createNewPlan}
-              >
+              <button className="ncp-btn ncp-btn-primary" onClick={createNewPlan}>
                 + Create New Care Plan
               </button>
             </div>
@@ -537,7 +528,7 @@ const loadCarePlans = useCallback(async () => {
         </div>
       </div>
 
-      {/* Delete Confirmation Modal */}
+      {/* Delete Confirmation Popup Overlay Modal */}
       {showDeleteConfirm && (
         <div className="ncp-modal-overlay">
           <div className="ncp-modal">
