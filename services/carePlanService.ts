@@ -33,16 +33,24 @@ export interface CarePlanResponse {
 class CarePlanService {
   private baseUrl = `${API_BASE_URL}/api/nursing-care-plans`;
 
+  // Add a debug method
+  private logRequest(url: string, method: string = 'GET') {
+    console.log(`[CarePlanService] ${method} ${url}`);
+  }
+
   async createCarePlan(uid: string, carePlan: CarePlanData): Promise<CarePlanResponse> {
+    const url = `${this.baseUrl}/create`;
+    this.logRequest(url, 'POST');
+    
     try {
-      const response = await fetch(`${this.baseUrl}/create`, {
+      const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ uid, care_plan: carePlan })
       });
 
       if (!response.ok) {
-        const error = await response.json();
+        const error = await response.json().catch(() => ({ detail: 'Failed to create care plan' }));
         throw new Error(error.detail || 'Failed to create care plan');
       }
 
@@ -54,16 +62,17 @@ class CarePlanService {
   }
 
   async getCarePlans(uid: string, search?: string): Promise<CarePlanResponse> {
+    let url = `${this.baseUrl}/list/${uid}`;
+    if (search) {
+      url += `?search=${encodeURIComponent(search)}`;
+    }
+    this.logRequest(url);
+    
     try {
-      let url = `${this.baseUrl}/list/${uid}`;
-      if (search) {
-        url += `?search=${encodeURIComponent(search)}`;
-      }
-      
       const response = await fetch(url);
       
       if (!response.ok) {
-        const error = await response.json();
+        const error = await response.json().catch(() => ({ detail: 'Failed to get care plans' }));
         throw new Error(error.detail || 'Failed to get care plans');
       }
 
@@ -75,17 +84,21 @@ class CarePlanService {
       return {
         status: 'error',
         care_plans: [],
-        total: 0
+        total: 0,
+        message: error instanceof Error ? error.message : 'Network error'
       };
     }
   }
 
   async getCarePlan(uid: string, carePlanId: string): Promise<CarePlan> {
+    const url = `${this.baseUrl}/${uid}/${carePlanId}`;
+    this.logRequest(url);
+    
     try {
-      const response = await fetch(`${this.baseUrl}/${uid}/${carePlanId}`);
+      const response = await fetch(url);
       
       if (!response.ok) {
-        const error = await response.json();
+        const error = await response.json().catch(() => ({ detail: 'Failed to get care plan' }));
         throw new Error(error.detail || 'Failed to get care plan');
       }
 
@@ -98,15 +111,18 @@ class CarePlanService {
   }
 
   async updateCarePlan(uid: string, carePlanId: string, updates: Partial<CarePlan>): Promise<CarePlan> {
+    const url = `${this.baseUrl}/${uid}/${carePlanId}`;
+    this.logRequest(url, 'PUT');
+    
     try {
-      const response = await fetch(`${this.baseUrl}/${uid}/${carePlanId}`, {
+      const response = await fetch(url, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updates)
       });
 
       if (!response.ok) {
-        const error = await response.json();
+        const error = await response.json().catch(() => ({ detail: 'Failed to update care plan' }));
         throw new Error(error.detail || 'Failed to update care plan');
       }
 
@@ -119,15 +135,18 @@ class CarePlanService {
   }
 
   async autoSave(uid: string, carePlanId: string, data: Partial<CarePlan>): Promise<void> {
+    const url = `${this.baseUrl}/auto-save/${uid}/${carePlanId}`;
+    this.logRequest(url, 'POST');
+    
     try {
-      const response = await fetch(`${this.baseUrl}/auto-save/${uid}/${carePlanId}`, {
+      const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       });
 
       if (!response.ok) {
-        const error = await response.json();
+        const error = await response.json().catch(() => ({ detail: 'Failed to auto-save' }));
         throw new Error(error.detail || 'Failed to auto-save');
       }
     } catch (error) {
@@ -137,15 +156,18 @@ class CarePlanService {
   }
 
   async renameCarePlan(uid: string, carePlanId: string, patientName: string): Promise<void> {
+    const url = `${this.baseUrl}/${uid}/${carePlanId}/rename`;
+    this.logRequest(url, 'POST');
+    
     try {
-      const response = await fetch(`${this.baseUrl}/${uid}/${carePlanId}/rename`, {
+      const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ patient_name: patientName })
       });
 
       if (!response.ok) {
-        const error = await response.json();
+        const error = await response.json().catch(() => ({ detail: 'Failed to rename care plan' }));
         throw new Error(error.detail || 'Failed to rename care plan');
       }
     } catch (error) {
@@ -155,14 +177,17 @@ class CarePlanService {
   }
 
   async duplicateCarePlan(uid: string, carePlanId: string): Promise<CarePlan> {
+    const url = `${this.baseUrl}/${uid}/${carePlanId}/duplicate`;
+    this.logRequest(url, 'POST');
+    
     try {
-      const response = await fetch(`${this.baseUrl}/${uid}/${carePlanId}/duplicate`, {
+      const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' }
       });
 
       if (!response.ok) {
-        const error = await response.json();
+        const error = await response.json().catch(() => ({ detail: 'Failed to duplicate care plan' }));
         throw new Error(error.detail || 'Failed to duplicate care plan');
       }
 
@@ -175,13 +200,16 @@ class CarePlanService {
   }
 
   async deleteCarePlan(uid: string, carePlanId: string): Promise<void> {
+    const url = `${this.baseUrl}/${uid}/${carePlanId}`;
+    this.logRequest(url, 'DELETE');
+    
     try {
-      const response = await fetch(`${this.baseUrl}/${uid}/${carePlanId}`, {
+      const response = await fetch(url, {
         method: 'DELETE'
       });
 
       if (!response.ok) {
-        const error = await response.json();
+        const error = await response.json().catch(() => ({ detail: 'Failed to delete care plan' }));
         throw new Error(error.detail || 'Failed to delete care plan');
       }
     } catch (error) {
@@ -191,14 +219,17 @@ class CarePlanService {
   }
 
   async toggleFavorite(uid: string, carePlanId: string): Promise<boolean> {
+    const url = `${this.baseUrl}/${uid}/${carePlanId}/toggle-favorite`;
+    this.logRequest(url, 'POST');
+    
     try {
-      const response = await fetch(`${this.baseUrl}/${uid}/${carePlanId}/toggle-favorite`, {
+      const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' }
       });
 
       if (!response.ok) {
-        const error = await response.json();
+        const error = await response.json().catch(() => ({ detail: 'Failed to toggle favorite' }));
         throw new Error(error.detail || 'Failed to toggle favorite');
       }
 
@@ -211,11 +242,14 @@ class CarePlanService {
   }
 
   async getRecentCarePlans(uid: string, limit: number = 5): Promise<CarePlan[]> {
+    const url = `${this.baseUrl}/recent/${uid}?limit=${limit}`;
+    this.logRequest(url);
+    
     try {
-      const response = await fetch(`${this.baseUrl}/recent/${uid}?limit=${limit}`);
+      const response = await fetch(url);
       
       if (!response.ok) {
-        const error = await response.json();
+        const error = await response.json().catch(() => ({ detail: 'Failed to get recent care plans' }));
         throw new Error(error.detail || 'Failed to get recent care plans');
       }
 
