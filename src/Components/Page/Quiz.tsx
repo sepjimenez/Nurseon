@@ -249,7 +249,7 @@ const Quiz: React.FC = () => {
         <div className="quiz-header-actions">
           <div className={`quiz-slots-info ${limitReached ? 'limit-reached' : ''}`}>
             Daily Limits: <strong>{getLimitDisplayMessage()}</strong>
-            {limitReached && <span className="limit-warning"> ⚠️ Limit Reached</span>}
+            {limitReached && <span className="limit-warning"> Limit Reached</span>}
           </div>
           <button 
             type="button" 

@@ -365,7 +365,7 @@ const NurseonAI: React.FC = () => {
             ) : (
               <span className="limit-loading-skeleton">Updating limit...</span>
             )}
-            {limitReached && <span className="limit-warning"> ⚠️ Limit Reached</span>}
+            {limitReached && <span className="limit-warning"> Limit Reached</span>}
           </div>
         </div>
       </header>

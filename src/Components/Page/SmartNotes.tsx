@@ -190,7 +190,7 @@ const SmartNotes: React.FC = () => {
         <div className="smart-notes-header-actions">
           <div className={`smart-notes-slots-info ${isLimitReached ? 'limit-reached' : ''}`}>
             Daily Limits: <strong>{getLimitDisplayMessage()}</strong>
-            {isLimitReached && <span className="limit-warning"> ⚠️ Limit Reached</span>}
+            {isLimitReached && <span className="limit-warning"> Limit Reached</span>}
           </div>
           <button 
             type="button" 
