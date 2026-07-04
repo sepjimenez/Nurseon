@@ -226,7 +226,7 @@ const SmartNotes: React.FC = () => {
             />
             {isLimitReached && (
               <p className="smart-notes-limit-message" style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px' }}>
-                ⚠️ You've reached your daily limit. Please try again {resetAt ? `at ${resetAt}` : 'later'}.
+                You've reached your daily limit. Please try again {resetAt ? `at ${resetAt}` : 'later'}.
               </p>
             )}
           </div>

@@ -8,7 +8,8 @@ import NurseTutorIcon from '../assets/nurse-tutor-icon.png';
 import MockExamIcon from '../assets/mock-exam-icon.png';
 import CaseStudiesIcon from '../assets/case-studies-icon.png';
 import InsightsIcon from '../assets/insights-icon.png';
-import ProgressIcon from '../assets/progress-icon.png'; 
+import ProgressIcon from '../assets/progress-icon.png';
+import CarePlanIcon from '../assets/care-plan.png'; // Add this - you'll need to add the icon
 
 import '../Styles/NurseonFeatures.css';
 
@@ -34,6 +35,7 @@ interface FeaturesMetrics {
     count?: number;
   }>;
   weaknessRecommendation: string;
+  totalCarePlans?: number; // Add this
 }
 
 interface NurseonFeaturesProps {
@@ -77,7 +79,8 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
         available: true,
         reset_at: null,
         weaknesses: [],
-        weaknessRecommendation: 'Complete more activities to get personalized insights'
+        weaknessRecommendation: 'Complete more activities to get personalized insights',
+        totalCarePlans: 0
     };
 
     const quizPercent = Math.min(100, Math.round((data.quizzesAnswered / Math.max(1, data.totalQuizzes)) * 100));
@@ -188,6 +191,20 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                         </div>
                     </div>
 
+                    {/* Nursing Care Plan Card */}
+                    <div className="feature-card" onClick={() => navigate('/nursing-care-plan')} style={{ cursor: 'pointer' }}>
+                        <div className="card-icon-row">
+                            <img src={CarePlanIcon} className="card-icon" alt="Nursing Care Plan Icon" />
+                        </div>
+                        <div className="card-content-wrapper">
+                            <h1 className="card-title">Nursing Care Plan</h1>
+                            <p className="card-description">Create and manage care plans</p>
+                            <span className="card-stat-counter">
+                                {data.totalCarePlans || 0} Plans
+                            </span>
+                        </div>
+                    </div>
+
                 </div>
             </div>
 
@@ -254,6 +271,9 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                                 {data.slotsRemaining !== undefined && data.slotsRemaining > 0 && (
                                     <span className="info-tag item-cases">Free Usage: {data.slotsRemaining} remaining</span>
                                 )}
+                                {data.totalCarePlans !== undefined && data.totalCarePlans > 0 && (
+                                    <span className="info-tag item-cases">Care Plans: {data.totalCarePlans}</span>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -302,7 +322,7 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                                         )}
                                     </p>
                                     <p className="weakness-encouragement">
-                                        Keep studying! Every attempt brings you closer to your goals.
+                                        Keep studying! Every attempt brings you closer to your goals. 🎯
                                     </p>
                                 </div>
                             )}

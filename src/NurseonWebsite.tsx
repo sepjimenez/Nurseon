@@ -83,6 +83,13 @@ createRoot(rootElement).render(
           </ProtectedRoute>
         } />
 
+        {/* Nursing Care Plan Route - Protected */}
+        <Route path="/nursing-care-plan" element={
+          <ProtectedRoute>
+            <NurseonDashboard view="nursing-care-plan" />
+          </ProtectedRoute>
+        } />
+
         {/* Catch all - redirect to home */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
