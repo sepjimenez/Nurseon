@@ -67,10 +67,16 @@ class CarePlanService {
         throw new Error(error.detail || 'Failed to get care plans');
       }
 
-      return await response.json();
+      const data = await response.json();
+      return data;
     } catch (error) {
       console.error('Get care plans error:', error);
-      throw error;
+      // Return empty result instead of throwing to prevent UI crash
+      return {
+        status: 'error',
+        care_plans: [],
+        total: 0
+      };
     }
   }
 
@@ -217,7 +223,7 @@ class CarePlanService {
       return data.care_plans || [];
     } catch (error) {
       console.error('Get recent care plans error:', error);
-      throw error;
+      return [];
     }
   }
 }

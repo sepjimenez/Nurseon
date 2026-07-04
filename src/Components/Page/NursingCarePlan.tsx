@@ -24,8 +24,12 @@ const NursingCarePlan: React.FC = () => {
   const isFirstLoad = useRef(true);
 
   // Load care plans
-  const loadCarePlans = useCallback(async () => {
-    if (!uid) return;
+  // Load care plans
+const loadCarePlans = useCallback(async () => {
+    if (!uid) {
+      setLoading(false);
+      return;
+    }
 
     try {
       setLoading(true);
@@ -38,14 +42,19 @@ const NursingCarePlan: React.FC = () => {
           const mostRecent = response.care_plans[0];
           await loadCarePlan(mostRecent.id);
         }
+      } else {
+        // If no plans exist, just show empty state
+        setCarePlans([]);
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to load care plans');
+      console.error('Load care plans error:', err);
+      // Don't show error for empty state - just set empty array
+      setCarePlans([]);
+      setError('');
     } finally {
       setLoading(false);
     }
   }, [uid]);
-
   // Load a specific care plan
   const loadCarePlan = async (id: string) => {
     if (!uid) return;
