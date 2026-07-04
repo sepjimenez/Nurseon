@@ -35,13 +35,8 @@ const Quiz: React.FC = () => {
   const [isLimitReached, setIsLimitReached] = useState<boolean>(() => loadPersistedState('quiz.isLimitReached', false));
 
   const navigate = useNavigate();
-
-  // Check if limit is reached
   const limitReached = slotsRemaining !== null && slotsRemaining <= 0;
 
-  // ==========================================
-  // PERSISTENCE
-  // ==========================================
 
   useEffect(() => {
     savePersistedState('quiz.topic', topic);
@@ -54,9 +49,6 @@ const Quiz: React.FC = () => {
     savePersistedState('quiz.isLimitReached', isLimitReached);
   }, [topic, numQuestions, slotsRemaining, resetAt, quizQuestions, selectedAnswers, showResults, isLimitReached]);
 
-  // ==========================================
-  // FETCH CURRENT USAGE ON MOUNT
-  // ==========================================
 
   const fetchCurrentUsage = async () => {
     const uid = localStorage.getItem('user_uid');
@@ -89,11 +81,9 @@ const Quiz: React.FC = () => {
   // ==========================================
   // GENERATE QUIZ
   // ==========================================
-
   const handleGenerateQuiz = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Check if limit is reached before making request
     if (limitReached) {
       const resetMsg = resetAt ? ` You can try again at ${resetAt}.` : ' Please try again later.';
       setErrorMessage(`Quiz generation limit reached.${resetMsg}`);
@@ -132,12 +122,10 @@ const Quiz: React.FC = () => {
 
       const data = await response.json();
 
-      // Update slots remaining from response
       if (data.slots_remaining !== undefined) {
         setSlotsRemaining(data.slots_remaining);
       }
 
-      // Check if limit is reached from response
       if (data.is_limit_reached || response.status === 429) {
         setIsLimitReached(true);
         setSlotsRemaining(0);
@@ -160,12 +148,10 @@ const Quiz: React.FC = () => {
 
       if (data.status === 'success') {
         setQuizQuestions(data.questions || []);
-
         if (errorMessage.includes('limit')) {
           setErrorMessage('');
         }
 
-        // Dispatch event so dashboard updates progress
         window.dispatchEvent(new CustomEvent('quiz-generated', {
           detail: { uid, topic }
         }));
@@ -181,7 +167,6 @@ const Quiz: React.FC = () => {
   // ==========================================
   // CALCULATE SCORE
   // ==========================================
-
   const calculateScore = () => {
     let correctCount = 0;
     quizQuestions.forEach((item, index) => {
@@ -196,9 +181,8 @@ const Quiz: React.FC = () => {
   const scoreInfo = showResults ? calculateScore() : null;
 
   // ==========================================
-  // HANDLE SHOW RESULTS (SUBMIT)
+  // HANDLE SHOW RESULTS (SUBMIT WITH ACCUMULATOR FIX)
   // ==========================================
-
   const handleShowResults = async () => {
     const uid = localStorage.getItem('user_uid');
     if (!uid) {
@@ -206,29 +190,25 @@ const Quiz: React.FC = () => {
       return;
     }
 
-    // Calculate score
     const { correctCount, percentage } = calculateScore();
     
-    // Update progress in backend
     try {
-      await updateQuizProgress(uid, percentage, quizQuestions.length);
-      console.log('Quiz progress updated:', { correctCount, percentage, total: quizQuestions.length });
+      // Passes the real item metrics straight into the service
+      await updateQuizProgress(uid, percentage, quizQuestions.length, correctCount);
+      console.log('Quiz progress metrics committed:', { correctCount, percentage, total: quizQuestions.length });
     } catch (error) {
-      console.error('Failed to update quiz progress:', error);
+      console.error('Failed to update quiz progress tracker:', error);
     }
 
-    // Show results
     setShowResults(true);
   };
 
   // ==========================================
   // RESET SESSION
   // ==========================================
-
   const handleResetSession = () => {
     if (loading) return;
 
-    // Only confirm if there's an active quiz in progress (generated but not submitted)
     if (quizQuestions.length > 0 && !showResults) {
       if (!window.confirm('Are you sure you want to reset? Your current quiz will be cleared.')) {
         return;
@@ -244,20 +224,14 @@ const Quiz: React.FC = () => {
     fetchCurrentUsage();
   };
 
-  // Determine if the generate button should be disabled
   const isGenerateDisabled = loading || !topic.trim() || limitReached;
 
-  // Get the display message for the limit
   const getLimitDisplayMessage = () => {
     if (limitReached && resetAt) {
       return `Resets at ${resetAt}`;
     }
     return `${slotsRemaining !== null ? slotsRemaining : 5} / 5 Left`;
   };
-
-  // ==========================================
-  // RENDER
-  // ==========================================
 
   return (
     <div className="quiz-wrapper">
