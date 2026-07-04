@@ -269,7 +269,7 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
                                     <span className="info-tag item-cases">Points: {data.caseStudyPoints}</span>
                                 )}
                                 {data.slotsRemaining !== undefined && data.slotsRemaining > 0 && (
-                                    <span className="info-tag item-cases">Free Usage: {data.slotsRemaining} remaining</span>
+                                    <span className="info-tag item-cases">Free: {data.slotsRemaining} remaining</span>
                                 )}
                                 {data.totalCarePlans !== undefined && data.totalCarePlans > 0 && (
                                     <span className="info-tag item-cases">Care Plans: {data.totalCarePlans}</span>
