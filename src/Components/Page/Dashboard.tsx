@@ -8,7 +8,8 @@ import Quiz from './Quiz';
 import CaseStudy from './CaseStudies';
 import NurseonAI from './NurseonAIChat';
 import MockBoardExam from './MockBoardExam';
-import Profile from './Profile'; // Import Profile component
+import Profile from './Profile';
+import NursingCarePlan from './NursingCarePlan';
 
 // Progress service & utility imports
 import { fetchUserProgress, UserProgress, invalidateProgressCache } from '../../../services/progressService';
@@ -23,7 +24,7 @@ import '../../Styles/theme.css';
 import '../../Styles/PagesStyle/NurseonDashboard.css';
 
 interface DashboardProps {
-  view?: 'default' | 'documents' | 'smart-notes' | 'quiz' | 'case-studies' | 'nurseon-ai' | 'mock-board-exam' | 'profile' | 'progress' | 'insights';
+  view?: 'default' | 'documents' | 'smart-notes' | 'quiz' | 'case-studies' | 'nurseon-ai' | 'mock-board-exam' | 'profile' | 'progress' | 'insights' | 'nursing-care-plan';
 }
 
 interface MockExamSidebarState {
@@ -192,6 +193,8 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
         return <MockBoardExam />;
       case 'profile':
         return <Profile />;
+      case 'nursing-care-plan':
+        return <NursingCarePlan />;
       case 'progress':
         return <NurseonFeatures metrics={metrics} loading={loadingMetrics} onRefresh={(uid) => fetchProgress(uid, true)} />;
       case 'insights':

@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import NurseonLogo from '../assets/Nurseon-logo.png';
 import Home from '../assets/home.png';
 import Profile from '../assets/Profile.png';
+import CarePlanIcon from '../assets/care-plan-icon.png'; // Add this - you'll need to add the icon
 import '../Styles/Sidebar.css';
 
 interface SidebarProps {
@@ -23,6 +24,7 @@ const formatTimer = (totalSeconds: number) => {
 
 const navItems = [
     { label: 'Dashboard', path: '/dashboard', icon: Home },
+    { label: 'Nursing Care Plan', path: '/nursing-care-plan', icon: CarePlanIcon }, // Add this
 ];
 
 const Sidebar: React.FC<SidebarProps> = ({ mockExamSidebarInfo }) => {
