@@ -171,30 +171,82 @@
     font-size: 14px;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
 }
 
-.ncp-favorite-star {
-    font-size: 12px;
+/* Icon Styles */
+.ncp-icon {
+    width: 16px;
+    height: 16px;
+    display: inline-block;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.ncp-icon-pin {
+    opacity: 0.5;
+    transition: opacity 0.2s ease;
+}
+
+.ncp-icon-pin.active {
+    opacity: 1;
+}
+
+.ncp-icon-pin-large {
+    width: 20px;
+    height: 20px;
+}
+
+.ncp-icon-copy {
+    opacity: 0.6;
+    transition: opacity 0.2s ease;
+}
+
+.ncp-icon-copy:hover {
+    opacity: 1;
+}
+
+.ncp-icon-delete {
+    opacity: 0.6;
+    transition: opacity 0.2s ease;
+}
+
+.ncp-icon-delete:hover {
+    opacity: 1;
 }
 
 .ncp-history-actions {
     display: flex;
-    gap: 4px;
+    gap: 6px;
+    align-items: center;
 }
 
 .ncp-history-btn {
     background: none;
     border: none;
     cursor: pointer;
-    font-size: 14px;
-    padding: 2px 4px;
+    padding: 4px 6px;
     border-radius: 4px;
     transition: background-color 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .ncp-history-btn:hover {
-    background: rgba(0, 0, 0, 0.05);
+    background: rgba(0, 0, 0, 0.08);
+}
+
+.ncp-history-btn.favorite:hover {
+    background: rgba(59, 130, 246, 0.1);
+}
+
+.ncp-history-btn.duplicate:hover {
+    background: rgba(16, 185, 129, 0.1);
+}
+
+.ncp-history-btn.delete:hover {
+    background: rgba(239, 68, 68, 0.1);
 }
 
 .ncp-history-meta {
@@ -268,7 +320,7 @@
     margin: 0;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
 }
 
 .ncp-status-badge {
@@ -429,6 +481,26 @@
 .dark .ncp-modal,
 [data-theme='dark'] .ncp-modal {
     background: #1e293b;
+}
+
+.dark .ncp-history-btn:hover,
+[data-theme='dark'] .ncp-history-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.dark .ncp-history-btn.favorite:hover,
+[data-theme='dark'] .ncp-history-btn.favorite:hover {
+    background: rgba(59, 130, 246, 0.2);
+}
+
+.dark .ncp-history-btn.duplicate:hover,
+[data-theme='dark'] .ncp-history-btn.duplicate:hover {
+    background: rgba(16, 185, 129, 0.2);
+}
+
+.dark .ncp-history-btn.delete:hover,
+[data-theme='dark'] .ncp-history-btn.delete:hover {
+    background: rgba(239, 68, 68, 0.2);
 }
 
 /* Responsive */

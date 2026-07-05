@@ -32,6 +32,7 @@ interface ExamSession {
   break_active: boolean;
   break_end_time: string | null;
   window_start: string | null;
+  phase_start_time: string | null;
   score: {
     correct: number;
     total: number;
@@ -79,12 +80,12 @@ const MockBoardExam: React.FC = () => {
   const [activeTier, setActiveTier] = useState<'easy' | 'medium' | 'hard'>('easy');
 
   // Timer state (display only - backend is source of truth)
-  const [secondsRemaining, setSecondsRemaining] = useState<number>(5400); // Default 1.5 hours
+  const [secondsRemaining, setSecondsRemaining] = useState<number>(5400);
   const [breakSecondsRemaining, setBreakSecondsRemaining] = useState<number>(0);
-  const [isPolling, setIsPolling] = useState<boolean>(false);
 
   const pollIntervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const breakIntervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerIntervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ==========================================
   // POLLING SYSTEM - Backend is source of truth
@@ -99,7 +100,40 @@ const MockBoardExam: React.FC = () => {
       const data = await response.json();
       
       if (data.status === 'success') {
-        // Update session state from backend
+        // Check if we're transitioning from break to in_progress
+        const wasBreak = examSession?.exam_status === 'break';
+        const isNowInProgress = data.exam_status === 'in_progress';
+        
+        // If we were on break and now in progress, this means the break ended
+        // and a new phase started - reset the timer
+        if (wasBreak && isNowInProgress) {
+          const phaseStartTime = data.phase_start_time || new Date().toISOString();
+          // Update exam session with new phase data
+          setExamSession({
+            exam_id: data.exam_id || '',
+            exam_status: data.exam_status,
+            current_phase: data.current_phase || 1,
+            current_question_index: data.current_question_index || 0,
+            phase_status: data.phase_status || { easy: 'locked', medium: 'locked', hard: 'locked' },
+            break_active: data.break_active || false,
+            break_end_time: data.break_end_time || null,
+            window_start: data.window_start || null,
+            phase_start_time: phaseStartTime,
+            score: data.score || { correct: 0, total: 100, percentage: 0 },
+            weak_areas: data.weak_areas || [],
+            recommendation: data.recommendation || '',
+            slots_remaining: data.slots_remaining,
+            reset_at: data.reset_at
+          });
+          setSecondsRemaining(5400); // Reset to 90 minutes for new phase
+          // Load questions for the new phase
+          if (data.exam_id) {
+            await loadExamQuestions(data.exam_id);
+          }
+          return;
+        }
+
+        // Regular update - preserve existing phase_start_time if not provided
         setExamSession({
           exam_id: data.exam_id || '',
           exam_status: data.exam_status,
@@ -109,6 +143,7 @@ const MockBoardExam: React.FC = () => {
           break_active: data.break_active || false,
           break_end_time: data.break_end_time || null,
           window_start: data.window_start || null,
+          phase_start_time: data.phase_start_time || examSession?.phase_start_time || null,
           score: data.score || { correct: 0, total: 100, percentage: 0 },
           weak_areas: data.weak_areas || [],
           recommendation: data.recommendation || '',
@@ -119,7 +154,6 @@ const MockBoardExam: React.FC = () => {
         // Update UI state based on backend
         if (data.exam_id && data.exam_id !== examId) {
           setExamId(data.exam_id);
-          // Load questions if needed
           if (data.exam_status === 'started' || data.exam_status === 'in_progress' || data.exam_status === 'break') {
             await loadExamQuestions(data.exam_id);
           }
@@ -131,15 +165,6 @@ const MockBoardExam: React.FC = () => {
           const now = Date.now();
           const remaining = Math.max(0, Math.floor((breakEnd - now) / 1000));
           setBreakSecondsRemaining(remaining);
-        }
-
-        if (data.exam_status === 'in_progress' || data.exam_status === 'started') {
-          // Set phase timer based on current phase
-          const phaseConfig = PHASE_CONFIG[data.current_phase as keyof typeof PHASE_CONFIG];
-          if (phaseConfig) {
-            // Each phase has 90 minutes (5400 seconds)
-            setSecondsRemaining(5400);
-          }
         }
 
         // If exam is completed, show results
@@ -161,7 +186,6 @@ const MockBoardExam: React.FC = () => {
       const data = await response.json();
       if (data.status === 'success') {
         setAllQuestions(data.questions || []);
-        // Update current index from session
         if (examSession) {
           setCurrentIndex(examSession.current_question_index || 0);
           updateActiveTier(examSession.current_question_index || 0);
@@ -195,34 +219,46 @@ const MockBoardExam: React.FC = () => {
   // ==========================================
 
   useEffect(() => {
-    // Initial fetch
     fetchExamStatus();
-
-    // Start polling every 5 seconds
     pollIntervalRef.current = setInterval(fetchExamStatus, 5000);
 
     return () => {
-      if (pollIntervalRef.current) {
-        clearInterval(pollIntervalRef.current);
-      }
-      if (breakIntervalRef.current) {
-        clearInterval(breakIntervalRef.current);
-      }
+      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+      if (breakIntervalRef.current) clearInterval(breakIntervalRef.current);
+      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     };
   }, [uid]);
 
   // ==========================================
-  // TIMER UPDATES (Display only)
+  // TIMER UPDATES
   // ==========================================
 
   // Phase countdown timer
   useEffect(() => {
+    if (timerIntervalRef.current) {
+      clearInterval(timerIntervalRef.current);
+      timerIntervalRef.current = null;
+    }
+
     if (examSession?.exam_status === 'in_progress' || examSession?.exam_status === 'started') {
-      const interval = setInterval(() => {
+      const phaseStartTime = examSession.phase_start_time;
+      if (phaseStartTime) {
+        const startTime = new Date(phaseStartTime).getTime();
+        const now = Date.now();
+        const elapsed = Math.floor((now - startTime) / 1000);
+        const remaining = Math.max(0, 5400 - elapsed);
+        setSecondsRemaining(remaining);
+      } else {
+        setSecondsRemaining(5400);
+      }
+
+      timerIntervalRef.current = setInterval(() => {
         setSecondsRemaining(prev => {
           if (prev <= 1) {
-            clearInterval(interval);
-            // Time's up - advance phase
+            if (timerIntervalRef.current) {
+              clearInterval(timerIntervalRef.current);
+              timerIntervalRef.current = null;
+            }
             if (examSession.current_phase < 3) {
               advancePhase();
             } else {
@@ -233,16 +269,20 @@ const MockBoardExam: React.FC = () => {
           return prev - 1;
         });
       }, 1000);
-      return () => clearInterval(interval);
+
+      return () => {
+        if (timerIntervalRef.current) {
+          clearInterval(timerIntervalRef.current);
+          timerIntervalRef.current = null;
+        }
+      };
     }
-  }, [examSession?.exam_status]);
+  }, [examSession?.exam_status, examSession?.current_phase, examSession?.phase_start_time]);
 
   // Break countdown timer
   useEffect(() => {
     if (examSession?.exam_status === 'break' && examSession.break_end_time) {
-      if (breakIntervalRef.current) {
-        clearInterval(breakIntervalRef.current);
-      }
+      if (breakIntervalRef.current) clearInterval(breakIntervalRef.current);
       
       breakIntervalRef.current = setInterval(() => {
         const breakEnd = new Date(examSession.break_end_time!).getTime();
@@ -258,9 +298,7 @@ const MockBoardExam: React.FC = () => {
       }, 1000);
       
       return () => {
-        if (breakIntervalRef.current) {
-          clearInterval(breakIntervalRef.current);
-        }
+        if (breakIntervalRef.current) clearInterval(breakIntervalRef.current);
       };
     }
   }, [examSession?.break_end_time, examSession?.exam_status]);
@@ -332,15 +370,15 @@ const MockBoardExam: React.FC = () => {
       }
 
       if (data.status === 'success') {
+        const now = new Date().toISOString();
         setExamId(data.exam_id);
         setAllQuestions(data.questions || []);
         setCurrentIndex(0);
         setActiveTier('easy');
         setSelectedAnswers({});
         setFlaggedItems({});
-        setSecondsRemaining(5400); // 1.5 hours
+        setSecondsRemaining(5400);
         setExamSession({
-          ...examSession!,
           exam_id: data.exam_id,
           exam_status: 'in_progress',
           current_phase: 1,
@@ -348,12 +386,13 @@ const MockBoardExam: React.FC = () => {
           phase_status: { easy: 'in_progress', medium: 'locked', hard: 'locked' },
           break_active: false,
           break_end_time: null,
-          window_start: new Date().toISOString(),
+          window_start: now,
+          phase_start_time: now,
           score: { correct: 0, total: 100, percentage: 0 },
           weak_areas: [],
-          recommendation: ''
+          recommendation: '',
+          slots_remaining: data.limit_remaining
         });
-        // Refresh status after starting
         await fetchExamStatus();
       }
     } catch (error: any) {
@@ -368,15 +407,12 @@ const MockBoardExam: React.FC = () => {
     const phaseConfig = getPhaseConfig();
     if (!phaseConfig) return;
 
-    // Check if trying to go beyond current phase
     if (targetQNum > phaseConfig.end) {
-      // Need to advance phase
       await advancePhase();
       return;
     }
 
     if (targetQNum < phaseConfig.start + 1 && index < 0) {
-      // Can't go back before phase start
       return;
     }
 
@@ -402,19 +438,17 @@ const MockBoardExam: React.FC = () => {
       }
 
       if (data.exam_status === 'completed') {
-        // Exam is complete
         await fetchExamResults(examId);
       } else if (data.exam_status === 'break') {
-        // Break started
         setExamSession({
           ...examSession!,
           exam_status: 'break',
           break_active: true,
-          break_end_time: data.break_end_time
+          break_end_time: data.break_end_time,
+          phase_start_time: null
         });
         setBreakSecondsRemaining(data.break_duration_seconds || 600);
-        // Refresh status
-        await fetchExamStatus();
+        setTimeout(() => fetchExamStatus(), 1000);
       }
     } catch (error: any) {
       setErrorMessage(error.message || 'Failed to advance phase');
@@ -426,10 +460,8 @@ const MockBoardExam: React.FC = () => {
   const handleSelectAnswer = async (questionId: string, answer: string) => {
     if (!examId) return;
 
-    // Update local state
     setSelectedAnswers(prev => ({ ...prev, [questionId]: answer }));
 
-    // Send to backend
     try {
       await fetch(`${API_BASE_URL}/api/mock-board-exam/submit-answer`, {
         method: 'POST',
@@ -469,14 +501,12 @@ const MockBoardExam: React.FC = () => {
         throw new Error(data.detail || 'Submission failed.');
       }
 
-      // Show results
       setExamResult({
         score: data.percentage || 0,
         passed: data.passed || false
       });
       setShowResultsPopup(true);
 
-      // Dispatch event for dashboard
       window.dispatchEvent(new CustomEvent('exam-submitted', {
         detail: { uid, score: data.percentage || 0 }
       }));
@@ -513,7 +543,6 @@ const MockBoardExam: React.FC = () => {
   // RENDER
   // ==========================================
 
-  // Selection State
   if (!examSession || examSession.exam_status === 'available' || examSession.exam_status === 'locked') {
     return (
       <div className="exam-selection-viewport">
@@ -575,7 +604,6 @@ const MockBoardExam: React.FC = () => {
     );
   }
 
-  // Break State
   if (examSession.exam_status === 'break') {
     return (
       <div className="exam-status-lockout-center">
@@ -596,7 +624,6 @@ const MockBoardExam: React.FC = () => {
     );
   }
 
-  // Completed State
   if (examSession.exam_status === 'completed') {
     return (
       <div className="exam-status-lockout-center">
