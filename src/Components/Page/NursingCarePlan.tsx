@@ -284,7 +284,7 @@ const NursingCarePlan: React.FC = () => {
         <button className="back-btn" onClick={() => navigate('/dashboard')}>
           &larr; Back to Dashboard
         </button>
-        <h1 className="ncp-title">Nursing Care Plan</h1>
+        <h1 className="ncp-title">Care Plan</h1>
         <div className="ncp-header-actions">
           <button className="ncp-btn ncp-btn-primary" onClick={createNewPlan}>
             + New Care Plan

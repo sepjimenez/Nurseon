@@ -9,7 +9,7 @@ import MockExamIcon from '../assets/mock-exam-icon.png';
 import CaseStudiesIcon from '../assets/case-studies-icon.png';
 import InsightsIcon from '../assets/insights-icon.png';
 import ProgressIcon from '../assets/progress-icon.png';
-import CarePlanIcon from '../assets/care-plan.png'; // Add this - you'll need to add the icon
+import CarePlanIcon from '../assets/care-plan-icon.png'; // Add this - you'll need to add the icon
 
 import '../Styles/NurseonFeatures.css';
 
@@ -110,7 +110,7 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onR
     if (loading) {
         return (
             <div className="section-wrapper" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '300px' }}>
-                <p className="section-heading">Loading Your Nurseon Dashboard Metrics...</p>
+                <p className="section-heading">Welcome to Nurseon!</p>
             </div>
         );
     }
