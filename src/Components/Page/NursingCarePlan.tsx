@@ -2,6 +2,9 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { carePlanService, CarePlan, CarePlanData } from '../../../services/carePlanService';
 import '../../Styles/PagesStyle/NursingCarePlan.css';
+import PinIcon from '../../assets/pin.png';
+import DeleteIcon from '../../assets/delete.png';
+import CopyIcon from '../../assets/copy.png';
 
 const NursingCarePlan: React.FC = () => {
   const navigate = useNavigate();
@@ -335,7 +338,13 @@ const NursingCarePlan: React.FC = () => {
                   >
                     <div className="ncp-history-item-header">
                       <span className="ncp-history-name">
-                        {plan.favorite && <span className="ncp-favorite-star">⭐</span>}
+                        {plan.favorite && (
+                          <img 
+                            src={PinIcon} 
+                            alt="Pinned" 
+                            className="ncp-icon ncp-icon-pin" 
+                          />
+                        )}
                         {plan.patient_name}
                       </span>
                       <div className="ncp-history-actions">
@@ -345,8 +354,13 @@ const NursingCarePlan: React.FC = () => {
                             e.stopPropagation();
                             handleToggleFavorite(plan.id);
                           }}
+                          title={plan.favorite ? 'Unpin' : 'Pin'}
                         >
-                          {plan.favorite ? '⭐' : '☆'}
+                          <img 
+                            src={PinIcon} 
+                            alt={plan.favorite ? 'Unpin' : 'Pin'} 
+                            className={`ncp-icon ncp-icon-pin ${plan.favorite ? 'active' : ''}`} 
+                          />
                         </button>
                         <button
                           className="ncp-history-btn duplicate"
@@ -354,8 +368,9 @@ const NursingCarePlan: React.FC = () => {
                             e.stopPropagation();
                             handleDuplicate(plan.id);
                           }}
+                          title="Duplicate"
                         >
-                          📋
+                          <img src={CopyIcon} alt="Duplicate" className="ncp-icon ncp-icon-copy" />
                         </button>
                         <button
                           className="ncp-history-btn delete"
@@ -363,8 +378,9 @@ const NursingCarePlan: React.FC = () => {
                             e.stopPropagation();
                             setShowDeleteConfirm(plan.id);
                           }}
+                          title="Delete"
                         >
-                          🗑️
+                          <img src={DeleteIcon} alt="Delete" className="ncp-icon ncp-icon-delete" />
                         </button>
                       </div>
                     </div>
@@ -416,6 +432,13 @@ const NursingCarePlan: React.FC = () => {
                 ) : (
                   <div className="ncp-title-section">
                     <h2 className="ncp-patient-name">
+                      {currentPlan.favorite && (
+                        <img 
+                          src={PinIcon} 
+                          alt="Pinned" 
+                          className="ncp-icon ncp-icon-pin ncp-icon-pin-large" 
+                        />
+                      )}
                       {currentPlan.patient_name}
                       <span className="ncp-status-badge">{currentPlan.status}</span>
                     </h2>
