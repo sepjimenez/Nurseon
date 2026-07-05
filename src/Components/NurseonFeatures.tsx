@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+// components/NurseonFeatures.tsx
+import React from 'react';
+import { useNurseonFeatures } from '../hooks/useNurseonFeatures';
 
 import QuizItIcon from '../assets/quiz-it-icon.png';
 import ReadDocIcon from '../assets/Read-docs-icon.png';
@@ -9,7 +10,7 @@ import MockExamIcon from '../assets/mock-exam-icon.png';
 import CaseStudiesIcon from '../assets/case-studies-icon.png';
 import InsightsIcon from '../assets/insights-icon.png';
 import ProgressIcon from '../assets/progress-icon.png';
-import CarePlanIcon from '../assets/care-plan-icon.png'; // Add this - you'll need to add the icon
+import CarePlanIcon from '../assets/care-plan-icon.png';
 
 import '../Styles/NurseonFeatures.css';
 
@@ -35,7 +36,7 @@ interface FeaturesMetrics {
     count?: number;
   }>;
   weaknessRecommendation: string;
-  totalCarePlans?: number; // Add this
+  totalCarePlans?: number;
 }
 
 interface NurseonFeaturesProps {
@@ -44,68 +45,17 @@ interface NurseonFeaturesProps {
   onRefresh?: (uid: string) => void;
 }
 
-const NurseonFeatures: React.FC<NurseonFeaturesProps> = ({ metrics, loading, onRefresh }) => {
-    const navigate = useNavigate();
-
-    // Listen for progress refresh events
-    useEffect(() => {
-        const handleRefreshProgress = (event: Event) => {
-            const customEvent = event as CustomEvent;
-            if (onRefresh && customEvent.detail?.uid) {
-                onRefresh(customEvent.detail.uid);
-            }
-        };
-        
-        window.addEventListener('refresh-progress', handleRefreshProgress);
-        
-        return () => {
-            window.removeEventListener('refresh-progress', handleRefreshProgress);
-        };
-    }, [onRefresh]);
-
-    const data = metrics || {
-        quizzesAnswered: 0,
-        totalQuizzes: 50,
-        caseStudyPoints: 0,
-        maxCaseStudyPoints: 100,
-        caseProgressPercent: 0,
-        mockExamsTaken: 0,
-        totalMockExams: 5,
-        overallAccuracy: 0,
-        studyStreak: 0,
-        timeSpentHours: 0,
-        slotsRemaining: 5,
-        used: 0,
-        available: true,
-        reset_at: null,
-        weaknesses: [],
-        weaknessRecommendation: 'Complete more activities to get personalized insights',
-        totalCarePlans: 0
-    };
-
-    const quizPercent = Math.min(100, Math.round((data.quizzesAnswered / Math.max(1, data.totalQuizzes)) * 100));
-    const casePercent = data.caseProgressPercent || 0;
-    const mockPercent = Math.min(100, Math.round((data.mockExamsTaken / Math.max(1, data.totalMockExams)) * 100));
-
-    // Get priority badge class
-    const getPriorityBadgeClass = (priority: string) => {
-        switch(priority) {
-            case 'critical': return 'critical';
-            case 'medium': return 'medium';
-            case 'low': return 'low';
-            default: return 'low';
-        }
-    };
-
-    // Get priority display text
-    const getPriorityText = (priority: string) => {
-        switch(priority) {
-            case 'critical': return 'HIGH PRIORITY';
-            case 'medium': return 'MEDIUM PRIORITY';
-            case 'low': return 'LOW PRIORITY';
-            default: return 'LOW PRIORITY';
-        }
-    };
+const NurseonFeatures: React.FC<NurseonFeaturesProps> = (props) => {
+    const {
+        navigate,
+        loading,
+        data,
+        quizPercent,
+        casePercent,
+        mockPercent,
+        getPriorityBadgeClass,
+        getPriorityText
+    } = useNurseonFeatures(props);
 
     if (loading) {
         return (

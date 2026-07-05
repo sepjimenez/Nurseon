@@ -1,4 +1,6 @@
-import React, { useEffect } from 'react';
+// components/MockBoardExamResultsPopup.tsx
+import React from 'react';
+import { useMockBoardExamResultsPopup } from '../hooks/useMockBoardExamResultsPopup';
 import '../Styles/MockBoardExamResultsPopup.css';
 
 interface ResultsPopupProps {
@@ -9,56 +11,12 @@ interface ResultsPopupProps {
     recommendation?: string;
 }
 
-export const MockBoardExamResultsPopup: React.FC<ResultsPopupProps> = ({ 
-    score, 
-    passed, 
-    onContinue,
-    weakAreas = [],
-    recommendation = ''
-}) => {
-    // Prevent body scroll when popup is open
-    useEffect(() => {
-        document.body.style.overflow = 'hidden';
-        return () => {
-            document.body.style.overflow = 'auto';
-        };
-    }, []);
-
-    // Allow Escape key to close
-    useEffect(() => {
-        const handleKeyPress = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                onContinue();
-            }
-        };
-
-        window.addEventListener('keydown', handleKeyPress);
-        return () => window.removeEventListener('keydown', handleKeyPress);
-    }, [onContinue]);
-
-    // Confetti effect for passing
-    useEffect(() => {
-        if (passed) {
-            // Simple confetti animation using CSS
-            const container = document.querySelector('.results-confetti-container');
-            if (container) {
-                for (let i = 0; i < 50; i++) {
-                    const confetti = document.createElement('div');
-                    confetti.className = 'confetti-piece';
-                    confetti.style.left = Math.random() * 100 + '%';
-                    confetti.style.animationDelay = Math.random() * 2 + 's';
-                    confetti.style.animationDuration = (Math.random() * 2 + 1) + 's';
-                    confetti.style.backgroundColor = ['#ff6b6b', '#ffd93d', '#6bcb77', '#4d96ff', '#ff6bff'][Math.floor(Math.random() * 5)];
-                    container.appendChild(confetti);
-                }
-            }
-        }
-    }, [passed]);
+export const MockBoardExamResultsPopup: React.FC<ResultsPopupProps> = (props) => {
+    const { score, passed, onContinue, weakAreas, recommendation } = useMockBoardExamResultsPopup(props);
 
     return (
         <div className="exam-results-overlay" onClick={onContinue}>
             <div className={`exam-results-card ${passed ? 'passed' : 'failed'}`} onClick={(e) => e.stopPropagation()}>
-                {/* Confetti container */}
                 <div className="results-confetti-container" />
                 
                 {passed ? (
@@ -70,7 +28,6 @@ export const MockBoardExamResultsPopup: React.FC<ResultsPopupProps> = ({
                     </>
                 ) : (
                     <>
-                        <div className="results-encouragement">💙</div>
                         <h2 className="results-title">Don't Be Discouraged</h2>
                         <p className="results-message">
                             Keep studying! Review your weak areas and try again after strengthening those concepts.
@@ -108,7 +65,7 @@ export const MockBoardExamResultsPopup: React.FC<ResultsPopupProps> = ({
 
                 {passed && (
                     <p className="results-tip">
-                        Keep reviewing your clinical knowledge to maintain your edge.
+                        Keep reviewing your clinical knowledge.
                     </p>
                 )}
                 

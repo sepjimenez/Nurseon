@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+// components/Sidebar.tsx
+import React from 'react';
+import { useSidebar } from '../hooks/useSidebar';
 import NurseonLogo from '../assets/Nurseon-logo.png';
 import Home from '../assets/home.png';
 import Profile from '../assets/Profile.png';
-import CarePlanIcon from '../assets/care-plan.png'; // Add this - you'll need to add the icon
+import CarePlanIcon from '../assets/care-plan.png';
 import '../Styles/Sidebar.css';
 
 interface SidebarProps {
@@ -15,79 +16,18 @@ interface SidebarProps {
     } | null;
 }
 
-const formatTimer = (totalSeconds: number) => {
-    const hrs = Math.floor(totalSeconds / 3600);
-    const mins = Math.floor((totalSeconds % 3600) / 60);
-    const secs = totalSeconds % 60;
-    return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-};
-
-const navItems = [
-    { label: 'Dashboard', path: '/dashboard', icon: Home },
-    { label: 'Care Plan', path: '/nursing-care-plan', icon: CarePlanIcon }, // Add this
-];
-
-const Sidebar: React.FC<SidebarProps> = ({ mockExamSidebarInfo }) => {
-    const location = useLocation();
-    const navigate = useNavigate();
-    const [examStatus, setExamStatus] = useState<typeof mockExamSidebarInfo>(mockExamSidebarInfo);
-    const [username, setUsername] = useState<string>('Account');
-
-    useEffect(() => {
-        setExamStatus(mockExamSidebarInfo);
-        
-        // Get username from localStorage
-        const userData = localStorage.getItem('user_data');
-        if (userData) {
-            try {
-                const user = JSON.parse(userData);
-                if (user.username) {
-                    setUsername(user.username);
-                }
-            } catch {
-                // Use default
-            }
-        }
-    }, [mockExamSidebarInfo]);
-
-    const getStatusColor = () => {
-        if (!examStatus) return '#6b7280';
-        switch (examStatus.status) {
-            case 'available':
-                return '#10b981';
-            case 'running':
-            case 'break':
-                return '#3b82f6';
-            case 'locked':
-                return '#ef4444';
-            case 'completed':
-                return '#6b7280';
-            default:
-                return '#6b7280';
-        }
-    };
-
-    const getStatusLabel = () => {
-        if (!examStatus) return 'No Exam';
-        switch (examStatus.status) {
-            case 'available':
-                return 'Available';
-            case 'running':
-                return `Phase ${examStatus.phase || 1} - ${examStatus.statusLabel || 'In Progress'}`;
-            case 'break':
-                return `Break - ${examStatus.statusLabel || 'Resting'}`;
-            case 'locked':
-                return 'Locked';
-            case 'completed':
-                return 'Completed';
-            default:
-                return 'Unknown';
-        }
-    };
-
-    const handleProfileClick = () => {
-        navigate('/profile');
-    };
+const Sidebar: React.FC<SidebarProps> = (props) => {
+    const {
+        location,
+        navigate,
+        examStatus,
+        username,
+        formatTimer,
+        getStatusColor,
+        getStatusLabel,
+        handleProfileClick,
+        navItems
+    } = useSidebar(props);
 
     return (
         <div className="sidebar">
@@ -110,7 +50,7 @@ const Sidebar: React.FC<SidebarProps> = ({ mockExamSidebarInfo }) => {
                                         className={`nav-icon-box${isActive ? ' active' : ''}`}
                                         onClick={() => navigate(path)}
                                     >
-                                        <img src={icon} className="nav-icon" alt={label} />
+                                        <img src={icon || (label === 'Dashboard' ? Home : CarePlanIcon)} className="nav-icon" alt={label} />
                                         <span className="nav-label">{label}</span>
                                     </button>
                                 </li>
