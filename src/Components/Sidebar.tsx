@@ -24,7 +24,7 @@ const formatTimer = (totalSeconds: number) => {
 
 const navItems = [
     { label: 'Dashboard', path: '/dashboard', icon: Home },
-    { label: 'Nursing Care Plan', path: '/nursing-care-plan', icon: CarePlanIcon }, // Add this
+    { label: 'Care Plan', path: '/nursing-care-plan', icon: CarePlanIcon }, // Add this
 ];
 
 const Sidebar: React.FC<SidebarProps> = ({ mockExamSidebarInfo }) => {
