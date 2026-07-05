@@ -2,15 +2,13 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
 
-// Debug: Check if env vars are loading
-console.log("🔍 Checking environment variables...");
+console.log("Checking environment variables...");
 console.log("VITE_FIREBASE_API_KEY:", import.meta.env.VITE_FIREBASE_API_KEY);
 console.log("VITE_FIREBASE_AUTH_DOMAIN:", import.meta.env.VITE_FIREBASE_AUTH_DOMAIN);
 console.log("VITE_FIREBASE_PROJECT_ID:", import.meta.env.VITE_FIREBASE_PROJECT_ID);
 
-// Check if env vars exist
 if (!import.meta.env.VITE_FIREBASE_API_KEY) {
-  console.error("❌ VITE_FIREBASE_API_KEY is undefined!");
+  console.error("VITE_FIREBASE_API_KEY is undefined!");
   console.error("Please check your .env file and restart the dev server.");
   throw new Error("Firebase API Key is missing. Please check your environment variables.");
 }
@@ -25,7 +23,7 @@ const firebaseConfig = {
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 };
 
-console.log("✅ Firebase Config loaded:", {
+console.log("Firebase Config loaded:", {
   apiKey: firebaseConfig.apiKey ? "✓ Present" : "✗ Missing",
   authDomain: firebaseConfig.authDomain ? "✓ Present" : "✗ Missing",
   projectId: firebaseConfig.projectId ? "✓ Present" : "✗ Missing",

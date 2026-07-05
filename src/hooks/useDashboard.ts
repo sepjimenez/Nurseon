@@ -1,48 +1,20 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import Sidebar from '../Sidebar';
-import NurseonFeatures from '../NurseonFeatures';
-import ReadDocuments from './ReadDocuments'; 
-import SmartNotes from './SmartNotes';
-import Quiz from './Quiz';
-import CaseStudy from './CaseStudies';
-import NurseonAI from './NurseonAIChat';
-import MockBoardExam from './MockBoardExam';
-import Profile from './Profile';
-import NursingCarePlan from './NursingCarePlan';
+import { useState, useEffect } from 'react';
+import { fetchUserProgress, UserProgress, invalidateProgressCache } from '../../services/progressService'; // Adjusted path from hooks/
+import { loadPersistedState } from '../utils/persistence'; // Adjusted path from hooks/
 
-// Progress service & utility imports
-import { fetchUserProgress, UserProgress, invalidateProgressCache } from '../../../services/progressService';
-import { loadPersistedState } from '../../utils/persistence';
-
-// Asset imports
-import LightMode from '../../assets/Light-mode-icon.png';
-import DarkMode from '../../assets/Dark-mode-icon.png';
-
-// Stylesheet imports
-import '../../Styles/theme.css';
-import '../../Styles/PagesStyle/NurseonDashboard.css';
-
-interface DashboardProps {
-  view?: 'default' | 'documents' | 'smart-notes' | 'quiz' | 'case-studies' | 'nurseon-ai' | 'mock-board-exam' | 'profile' | 'progress' | 'insights' | 'nursing-care-plan';
-}
-
-interface MockExamSidebarState {
+export interface MockExamSidebarState {
   status: 'running' | 'break';
   timeRemaining: number;
 }
 
-const formatTimer = (totalSeconds: number) => {
+export const formatTimer = (totalSeconds: number) => {
   const hrs = Math.floor(totalSeconds / 3600);
   const mins = Math.floor((totalSeconds % 3600) / 60);
   const secs = totalSeconds % 60;
   return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 };
 
-const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
-  const navigate = useNavigate();
-
-  // STATE: Metrics matching the comprehensive UserProgress interface
+export const useDashboard = () => {
   const [metrics, setMetrics] = useState<UserProgress>({
     quizzesAnswered: 0,
     totalQuizzes: 50,
@@ -66,13 +38,11 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
 
   const [loadingMetrics, setLoadingMetrics] = useState(true);
 
-  // STATE: Theme management
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     const savedTheme = localStorage.getItem('theme');
     return savedTheme === 'dark';
   });
-  
-  // STATE: Mock Exam Sidebar Countdown Sync
+
   const [mockExamSidebarInfo, setMockExamSidebarInfo] = useState<MockExamSidebarState | null>(() => {
     if (typeof window === 'undefined') return null;
     const status = loadPersistedState<'selection' | 'running' | 'break' | 'deferred_lock'>('mockExam.examStatus', 'selection');
@@ -84,9 +54,6 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
     return null;
   });
 
-  /**
-   * Fetch user progress with optional force refresh
-   */
   const fetchProgress = async (uid?: string, forceRefresh: boolean = false) => {
     const userUid = uid || localStorage.getItem('user_uid');
     if (!userUid) {
@@ -105,32 +72,28 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
     }
   };
 
-  // EFFECT: Fetch Initial Metrics from Service
+  // Initial load effect
   useEffect(() => {
     const uid = localStorage.getItem('user_uid');
     if (!uid) {
       setLoadingMetrics(false);
       return;
     }
-
     fetchProgress(uid);
   }, []);
 
-  // EFFECT: Live listener for feature custom events to invalidate cache and refresh live stats
+  // Global feature completion listeners
   useEffect(() => {
     const handleFeatureComplete = (event: Event) => {
       const customEvent = event as CustomEvent;
       const uid = customEvent.detail?.uid || localStorage.getItem('user_uid');
       
       if (uid) {
-        // Invalidate cache first
         invalidateProgressCache();
-        // Then fetch fresh data
         fetchProgress(uid, true);
       }
     };
 
-    // Listen for all progress-related events
     window.addEventListener('quiz-generated', handleFeatureComplete);
     window.addEventListener('case-completed', handleFeatureComplete);
     window.addEventListener('exam-submitted', handleFeatureComplete);
@@ -144,7 +107,7 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
     };
   }, []);
 
-  // EFFECT: Theme switching synchronization
+  // Theme synchronization effect
   useEffect(() => {
     if (darkMode) {
       document.documentElement.setAttribute('data-theme', 'dark');
@@ -155,7 +118,7 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
     }
   }, [darkMode]);
 
-  // EFFECT: Mock exam active tracker countdown interval
+  // Exam Countdown polling sync
   useEffect(() => {
     const syncMockExamCountdown = () => {
       const status = loadPersistedState<'selection' | 'running' | 'break' | 'deferred_lock'>('mockExam.examStatus', 'selection');
@@ -176,61 +139,12 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
 
   const toggleTheme = () => setDarkMode(!darkMode);
 
-  // Handle view switching
-  const renderView = () => {
-    switch(view) {
-      case 'documents':
-        return <ReadDocuments />;
-      case 'smart-notes':
-        return <SmartNotes />;
-      case 'quiz':
-        return <Quiz />;
-      case 'case-studies':
-        return <CaseStudy />;
-      case 'nurseon-ai':
-        return <NurseonAI />;
-      case 'mock-board-exam':
-        return <MockBoardExam />;
-      case 'profile':
-        return <Profile />;
-      case 'nursing-care-plan':
-        return <NursingCarePlan />;
-      case 'progress':
-        return <NurseonFeatures metrics={metrics} loading={loadingMetrics} onRefresh={(uid) => fetchProgress(uid, true)} />;
-      case 'insights':
-        return <NurseonFeatures metrics={metrics} loading={loadingMetrics} onRefresh={(uid) => fetchProgress(uid, true)} />;
-      default:
-        return (
-          <NurseonFeatures 
-            metrics={metrics} 
-            loading={loadingMetrics} 
-            onRefresh={(uid) => fetchProgress(uid, true)}
-          />
-        );
-    }
+  return {
+    metrics,
+    loadingMetrics,
+    darkMode,
+    mockExamSidebarInfo,
+    toggleTheme,
+    fetchProgress
   };
-
-  return (
-    <div className="dashboard-container">
-      <Sidebar mockExamSidebarInfo={mockExamSidebarInfo} />
-      
-      <div className="main-content-area">
-        <header className="top-navbar">
-          <button onClick={toggleTheme} className="theme-toggle-btn" aria-label="Toggle theme">
-            <img
-              src={darkMode ? LightMode : DarkMode}
-              className="toggle-icon"
-              alt="Theme Toggle"
-            />
-          </button>
-        </header>
-        
-        <div className="background-container">
-          {renderView()}
-        </div>
-      </div>
-    </div>
-  );
 };
-
-export default Dashboard;
