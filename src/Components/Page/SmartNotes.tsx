@@ -265,7 +265,7 @@ const SmartNotes: React.FC = () => {
       {loading && (
         <div className="smart-notes-loading">
           <div className="smart-notes-loading-spinner"></div>
-          <span className="smart-notes-loading-text">Generating your smart notes...</span>
+          <span className="smart-notes-loading-text">Generating your smart notes...This may take a while</span>
         </div>
       )}
 
