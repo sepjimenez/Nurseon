@@ -25,7 +25,6 @@ const SmartNotes: React.FC = () => {
 
   const navigate = useNavigate();
 
-  // Check if limit is reached (0 slots remaining)
   const isLimitReached = slotsRemaining !== null && slotsRemaining <= 0;
 
   useEffect(() => {
@@ -35,7 +34,6 @@ const SmartNotes: React.FC = () => {
     savePersistedState('smartNotes.resetAt', resetAt);
   }, [instruction, notes, slotsRemaining, resetAt]);
 
-  // Fetch current limit status on mount
   const fetchLimitStatus = async () => {
     const uid = localStorage.getItem('user_uid');
     if (!uid) return;
@@ -82,11 +80,9 @@ const SmartNotes: React.FC = () => {
     setErrorMessage('');
     setFile(null);
     setIsCachedNote(false);
-    // Note: We don't reset slotsRemaining as it's a daily limit
   };
 
   const generateNotes = async () => {
-    // Check if limit is reached before making request
     if (isLimitReached) {
       const resetMsg = resetAt ? ` You can try again at ${resetAt}.` : ' Please try again later.';
       setErrorMessage(`Smart Notes limit reached.${resetMsg}`);
@@ -123,14 +119,9 @@ const SmartNotes: React.FC = () => {
       const data = await response.json();
 
       if (!response.ok) {
-        // Check if it's a rate limit error
+        // Handle Gemini server limits elegantly without clearing the student's personal daily app tokens
         if (response.status === 429) {
-          setSlotsRemaining(0);
-          if (data.reset_at) {
-            setResetAt(data.reset_at);
-            throw new Error(`Smart Notes limit reached. You can try again at ${data.reset_at}.`);
-          }
-          throw new Error('Smart Notes limit reached. Please try again later.');
+          throw new Error(data.detail || 'The AI engine is currently processing at capacity. Please pause for 60 seconds and submit again.');
         }
         throw new Error(data.detail || 'Failed to process the file.');
       }
@@ -138,7 +129,6 @@ const SmartNotes: React.FC = () => {
       setNotes(data.summary || '');
       setIsCachedNote(!!data.is_cached);
       
-      // Update slots remaining from response
       if (data.slots_remaining !== undefined) {
         setSlotsRemaining(data.slots_remaining);
       } else if (data.limit_remaining !== undefined) {
@@ -149,7 +139,6 @@ const SmartNotes: React.FC = () => {
         setResetAt(data.reset_at);
       }
       
-      // Clear file after successful upload
       setFile(null);
       
     } catch (error: any) {
@@ -160,10 +149,8 @@ const SmartNotes: React.FC = () => {
     }
   };
 
-  // Determine if the upload button should be disabled
   const isUploadDisabled = loading || !file || isLimitReached;
 
-  // Get the display message for the limit
   const getLimitDisplayMessage = () => {
     if (isLimitReached && resetAt) {
       return `Resets at ${resetAt}`;
