@@ -1,4 +1,4 @@
-// components/Quiz.tsx
+
 import React from 'react';
 import { useQuiz } from '../../hooks/useQuiz';
 import '../../Styles/PagesStyle/Quiz.css';

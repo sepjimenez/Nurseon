@@ -1,4 +1,4 @@
-// components/NursingCarePlan.tsx
+
 import React from 'react';
 import { useNursingCarePlan } from '../../hooks/useNursingCarePlan';
 import '../../Styles/PagesStyle/NursingCarePlan.css';

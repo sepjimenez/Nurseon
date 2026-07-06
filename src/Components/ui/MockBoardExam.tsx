@@ -53,7 +53,6 @@ const MockBoardExam: React.FC = () => {
   const isLimitReached = examSession?.exam_status === 'locked' || 
     (examSession?.slots_remaining !== undefined && examSession.slots_remaining <= 0);
 
-  // VIEW 1: PRE-EXAM LOADING LANDING
   if (!examSession || examSession.exam_status === 'available' || examSession.exam_status === 'locked') {
     return (
       <div className="exam-selection-viewport">

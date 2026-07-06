@@ -1,4 +1,4 @@
-// components/Profile.tsx
+
 import React from 'react';
 import { useProfile } from '../../hooks/useProfile';
 import '../../Styles/PagesStyle/Profile.css';

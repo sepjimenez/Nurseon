@@ -1,4 +1,4 @@
-// components/SmartNotes.tsx
+
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import { useSmartNotes } from '../../hooks/useSmartNotes';

@@ -1,4 +1,4 @@
-// components/ReadDocuments.tsx
+
 import React from 'react';
 import { useReadDocuments } from '../../hooks/useReadDocuments';
 import '../../Styles/PagesStyle/ReadDocuments.css';

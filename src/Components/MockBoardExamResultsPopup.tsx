@@ -1,4 +1,4 @@
-// components/MockBoardExamResultsPopup.tsx
+
 import React from 'react';
 import { useMockBoardExamResultsPopup } from '../hooks/useMockBoardExamResultsPopup';
 import '../Styles/MockBoardExamResultsPopup.css';
