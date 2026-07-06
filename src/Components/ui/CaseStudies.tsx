@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useCaseStudies } from '../../hooks/useCaseStudies'; // Adjust this import path as needed
+import { useCaseStudies } from '../../hooks/useCaseStudies';
 import '../../Styles/PagesStyle/CaseStudies.css';
 
 const CaseStudies: React.FC = () => {
