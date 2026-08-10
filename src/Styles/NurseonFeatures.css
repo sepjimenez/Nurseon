@@ -106,6 +106,10 @@
 }.badge-popular {
     background-color: rgba(56, 189, 248, 0.15);
     color: #38bdf8;
+}
+.anatomy-feature-emoji {
+    font-size: 32px;
+    line-height: 1;
 }.analytics-split-row {
     display: flex;
     gap: 24px;

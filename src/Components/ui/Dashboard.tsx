@@ -9,6 +9,7 @@ import NurseonAI from './NurseonAIChat';
 import MockBoardExam from './MockBoardExam';
 import Profile from './Profile';
 import NursingCarePlan from './NursingCarePlan';
+import AnatomyLab from './AnatomyLab';
 
 import { useDashboard } from '../../hooks/useDashboard';
 
@@ -18,7 +19,7 @@ import '../../Styles/theme.css';
 import '../../Styles/PagesStyle/NurseonDashboard.css';
 
 interface DashboardProps {
-  view?: 'default' | 'documents' | 'smart-notes' | 'quiz' | 'case-studies' | 'nurseon-ai' | 'mock-board-exam' | 'profile' | 'progress' | 'insights' | 'nursing-care-plan';
+  view?: 'default' | 'documents' | 'smart-notes' | 'quiz' | 'case-studies' | 'nurseon-ai' | 'mock-board-exam' | 'profile' | 'progress' | 'insights' | 'nursing-care-plan' | 'anatomy-lab';
 }
 
 const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
@@ -49,6 +50,8 @@ const Dashboard: React.FC<DashboardProps> = ({ view = 'default' }) => {
         return <Profile />;
       case 'nursing-care-plan':
         return <NursingCarePlan />;
+      case 'anatomy-lab':
+        return <AnatomyLab />;
       case 'progress':
       case 'insights':
       default:
