@@ -85,6 +85,12 @@ createRoot(rootElement).render(
           </ProtectedRoute>
         } />
 
+        <Route path="/anatomy-lab" element={
+          <ProtectedRoute>
+            <NurseonDashboard view="anatomy-lab" />
+          </ProtectedRoute>
+        } />
+
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

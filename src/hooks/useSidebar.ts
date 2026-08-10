@@ -21,6 +21,7 @@ const formatTimer = (totalSeconds: number) => {
 const navItems = [
     { label: 'Dashboard', path: '/dashboard', icon: null },
     { label: 'Care Plan', path: '/nursing-care-plan', icon: null },
+    { label: 'Anatomy Lab', path: '/anatomy-lab', icon: null },
 ];
 
 export const useSidebar = (props: SidebarProps) => {

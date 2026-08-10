@@ -14,6 +14,9 @@ import CarePlanIcon from '../assets/care-plan-icon.png';
 
 import '../Styles/NurseonFeatures.css';
 
+// Number of structures currently available in the Anatomy & Clinical Lab.
+const ANATOMY_STRUCTURES_COUNT = 18;
+
 interface FeaturesMetrics {
   quizzesAnswered: number;
   totalQuizzes: number;
@@ -152,6 +155,19 @@ const NurseonFeatures: React.FC<NurseonFeaturesProps> = (props) => {
                             <span className="card-stat-counter">
                                 {data.totalCarePlans || 0} Plans
                             </span>
+                        </div>
+                    </div>
+
+                    {/* Anatomy & Clinical Lab Card */}
+                    <div className="feature-card" onClick={() => navigate('/anatomy-lab')} style={{ cursor: 'pointer' }}>
+                        <div className="card-icon-row">
+                            <span className="anatomy-feature-emoji">🦴</span>
+                            <span className="feature-badge badge-ai">Interactive</span>
+                        </div>
+                        <div className="card-content-wrapper">
+                            <h1 className="card-title">Anatomy &amp; Clinical Lab</h1>
+                            <p className="card-description">Explore the human body interactively</p>
+                            <span className="card-stat-counter">{ANATOMY_STRUCTURES_COUNT} Structures</span>
                         </div>
                     </div>
 
