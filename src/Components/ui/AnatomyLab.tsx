@@ -384,10 +384,10 @@ const AnatomyLab: React.FC = () => {
                     search bar to find a specific structure, or switch body systems and toggle anatomical layers above.
                   </p>
                   <ul className="anatomy-welcome-list">
-                    <li>🦴 Click a body region to view its structures</li>
-                    <li>🔍 Search to jump straight to any structure</li>
-                    <li>🗂️ Switch body systems and toggle anatomical layers</li>
-                    <li>🤖 Ask Nurse Tutor AI for deeper clinical insight</li>
+                    <li>Click a body region to view its structures</li>
+                    <li>Search to jump straight to any structure</li>
+                    <li>Switch body systems and toggle anatomical layers</li>
+                    <li>Ask Nurse Tutor AI for deeper clinical insight</li>
                   </ul>
                 </div>
               )}
