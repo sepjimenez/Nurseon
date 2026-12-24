@@ -1,4 +1,3 @@
-
 export const loadPersistedState = <T>(key: string, fallback: T): T => {
   if (typeof window === 'undefined') return fallback;
 
@@ -19,15 +18,5 @@ export const savePersistedState = <T>(key: string, value: T) => {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch (error) {
     console.warn(`Failed to persist state for ${key}:`, error);
-  }
-};
-
-export const removePersistedState = (key: string) => {
-  if (typeof window === 'undefined') return;
-
-  try {
-    window.localStorage.removeItem(key);
-  } catch (error) {
-    console.warn(`Failed to remove persisted state for ${key}:`, error);
   }
 };

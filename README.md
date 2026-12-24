@@ -1,168 +1,70 @@
-Nurseon
+# Nurseon
 
-**An AI-powered nursing review platform designed to help nursing students prepare smarter for board examinations through personalized quizzes, study resources, and AI-assisted learning.**
+Nurseon is a nursing review app built with React, TypeScript, Vite, Tailwind CSS, FastAPI, Supabase Auth, and Supabase Postgres. Gemini API access powers AI study features.
 
----
+## Run locally
 
-## About
+Prerequisites: Node.js 20.19+ or 22.12+, Python 3.10+, and Docker Desktop.
 
-NurseOn is a modern web application that helps nursing students prepare for the Philippine Nursing Licensure Examination (PNLE) through AI-powered learning tools.
+### 1. Start local Supabase
 
-Instead of relying solely on traditional review materials, NurseOn allows students to generate quizzes, read evidence-based nursing references, track their learning progress, and identify weak areas using intelligent analytics.
+In PowerShell:
 
-Our goal is to make nursing education more accessible, interactive, and personalized.
-
----
-
-## Features
-
-### AI Quiz Generator
-
-- Generate quizzes from any nursing topic
-- Adjustable number of questions
-- Multiple-choice board-style questions
-- Instant scoring and feedback
-
----
-
-### Nursing Documents
-
-Read comprehensive nursing references including:
-
-- Fundamentals of Nursing
-- Medical-Surgical Nursing
-- Pharmacology
-- Maternal & Child Nursing
-- Mental Health Nursing
-- Critical Care
-- Community Health Nursing
-
----
-
-### Progress Tracker
-
-Monitor your learning journey.
-
-- Quiz completion
-- Average score
-- Study streak
-- Questions answered
-- Performance overview
-
----
-
-### Weakness Analysis
-
-Analyze quiz results and identify subjects that require additional review.
-
-The AI recommends topics based on your previous performance.
-
----
-
-### Theme Support
-
-- Light Mode
-- Dark Mode
-
----
-
-## Planned Features
-
-- AI Nurse Tutor
-- Smart Notes Generator
-- Flashcards
-- Mock Board Examination
-- Personalized Study Plan
-- Achievement System
-- Bookmark Documents
-- Search & Filter Documents
-
----
-
-# Tech Stack
-
-### Frontend
-
-- React
-- TypeScript
-- Vite
-- CSS3
-
-### Backend
-
-- FastAPI
-- Python
-
-### Database
-
-- Firebase Firestore
-
-### AI
-
-- Google Gemini API
-
----
-
-# Installation
-
-## Clone the repository
-
-```bash
-git clone https://github.com/yourusername/nurseon.git
+```powershell
+cd Nurseon-Backend
+npx supabase start
+npx supabase status
 ```
 
-## Navigate to the project
+The first start downloads the local Supabase services. Copy the API URL, `anon key`, and `service_role key` from the status output into the two `.env` files below. The migration under `Nurseon-Backend/supabase/migrations` creates the application data table. Supabase Studio runs at <http://127.0.0.1:54323>.
 
-```bash
-cd nurseon
+To stop the local services, run `npx supabase stop` from `Nurseon-Backend`.
+
+### 2. Configure environment files
+
+Copy `Nurseon/.env.example` to `Nurseon/.env` and `Nurseon-Backend/.env.example` to `Nurseon-Backend/.env`.
+
+- Frontend `.env`: set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (or the legacy anon key) from the same Supabase project. Keep `VITE_API_URL=http://localhost:5000`.
+- Backend `.env`: set `SUPABASE_URL` to that same project URL and `SUPABASE_SECRET_KEY` to its server-only secret/service-role key. Never put this key in the frontend `.env`. Add a Gemini API key to enable AI features.
+- In Supabase Authentication URL Configuration, use `http://localhost:5173` as the Site URL and allow `http://localhost:5173/**` as a redirect URL. For Google sign-in, enable Google under Authentication Providers and configure the Google OAuth callback shown by Supabase. Email confirmation can stay enabled; registration displays a confirmation prompt if Supabase does not return a session. The email confirmation link should redirect to `http://localhost:5173`.
+
+### 3. Install and start the backend
+
+```powershell
+cd Nurseon-Backend
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+py -m pip install -r requirements.txt
+py -m uvicorn Nurseon:app --reload --host 0.0.0.0 --port 5000
 ```
 
-## Install frontend dependencies
+The API docs are at <http://localhost:5000/docs>.
 
-```bash
+### 4. Install and start the frontend
+
+In another terminal:
+
+```powershell
+cd Nurseon
+Copy-Item .env.example .env
 npm install
-```
-
-## Run the frontend
-
-```bash
 npm run dev
 ```
 
-## Run the FastAPI backend
+Open <http://localhost:5173>.
 
-```bash
-uvicorn main:app --reload
-```
+## Laboratory reference and dosage practice
 
----
+- **Care plans → Laboratory values** (`/nursing-care-plan/laboratory-values`) includes CBC, electrolytes, renal and liver function, glucose, and ABG learning. Select a test and its source/age-specific interval, compare a fictional result, or practice a patient case. The listed intervals are selected teaching examples, not a complete clinical reference. Source links, specimen context, and population labels are stored in `src/features/laboratory/labData.ts`; the Iowa pediatric appendix includes historical material. Review the performing laboratory's current guidance before updating content.
+- **Dosage calculator** (`/nursing-dosage-calculator`) provides local calculations and 18 practice exercises covering tablets, liquids, weight-based doses, IV pumps, gravity flow, and conversions. Dose basis and rounding are explicit. It is an educational environment, not a clinical medication calculator.
+- Both features use curated content and deterministic calculations in the browser. They add no AI requests, API endpoints, Supabase tables, or stored patient data. Practice answers reset when leaving the exercise.
 
-# Project Goals
+Validate with `npm run typecheck`, `npm run build`, and `npm run lint`. The existing ESLint configuration covers JavaScript; TypeScript is checked by `tsc`. Run the learning-tool regression tests using Node.js 24+: `node --test tests/learning-tools.test.mjs`.
 
-NurseOn aims to modernize nursing education by integrating Artificial Intelligence into everyday study workflows.
+## Supabase data model
 
-The application focuses on:
+Authentication is handled by Supabase Auth. Existing feature records use `public.nurseon_documents`, a Postgres JSONB document table with a collection name and record ID. This lets the API preserve current feature data while removing Firebase. The service role key is server-only; do not add it to the frontend environment.
 
-- Improving nursing board examination readiness
-- Delivering personalized learning experiences
-- Encouraging active recall through AI-generated quizzes
-- Providing evidence-based nursing resources
-- Tracking academic progress
-- Helping students identify weak areas for focused review
+## Deployment
 
----
-
-# Contributing
-
-Contributions are welcome!
-
-If you have suggestions, improvements, or bug fixes, feel free to open an issue or submit a pull request.
-
----
-
-# License
-
-This project is licensed under the **MIT License**.
-
----
-  
+The frontend can be deployed to Vercel and the FastAPI service to a Python host such as Render later. Set the frontend `VITE_*` variables and backend `SUPABASE_*`, `GEMINI_API_KEY`, and `FRONTEND_URL` variables in those services. The Supabase project can be created independently; no Render or Vercel deployment is required for local development.
