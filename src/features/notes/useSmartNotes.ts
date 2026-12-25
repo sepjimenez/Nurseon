@@ -230,7 +230,7 @@ export function useSmartNotes() {
 
   const limitDisplay = usage
     ? usage.available
-      ? `${usage.slots_remaining} / ${usage.max_limit} left`
+      ? `${usage.slots_remaining}/${usage.max_limit} left`
       : usage.reset_at
         ? `Resets at ${new Date(usage.reset_at).toLocaleTimeString()}`
         : 'Limit reached'

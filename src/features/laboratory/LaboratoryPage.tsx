@@ -125,9 +125,9 @@ export default function LaboratoryPage() {
   return (
     <Page title="Nursing Laboratory Values" actions={<LinkButton tone="secondary" to={ROUTES.nursingCarePlan}>Back to care plans</LinkButton>}>
       <p className="text-muted">Explore what tests measure, compare age- and laboratory-specific intervals, and interpret fictional patient cases.</p>
-      <div className="rounded-lg border border-line bg-soft p-4">
-        <p className="font-semibold">Educational reference</p>
-        <p className="mt-1 text-muted">Intervals vary by age, laboratory, assay, and population. Use the performing laboratory's report in clinical care. These exercises do not provide diagnoses, critical-value alerts, or treatment recommendations.</p>
+      <div className="border-l-2 border-accent pl-3 text-xs text-muted">
+        <p className="font-medium text-ink">Educational reference</p>
+        <p className="mt-0.5">Intervals vary by age, laboratory, assay, and population. Use the performing laboratory's report in clinical care. These exercises do not provide diagnoses, critical-value alerts, or treatment recommendations.</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">

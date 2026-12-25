@@ -28,7 +28,7 @@ export function Answer({
       aria-pressed={selected}
       onClick={onSelect}
       className={
-        'flex min-h-10 w-full items-start gap-2.5 rounded-lg border px-3 py-2 text-sm text-left disabled:cursor-default ' +
+        'flex min-h-9 w-full items-start gap-2 rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors disabled:cursor-default sm:text-sm ' +
         tone
       }
     >

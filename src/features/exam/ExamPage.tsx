@@ -30,7 +30,7 @@ export default function ExamPage() {
   // HISTORY VIEW
   if (exam.view === 'history') return <Page title="Exam history" eyebrow="Practice / Reflect" description="Return to a completed examination and review your reasoning." actions={<Button tone="secondary" onClick={exam.startNewConfig}><ArrowLeft/>Exam preparation</Button>}>
     <Notice onClose={()=>exam.setError('')}>{exam.error}</Notice>
-    {!exam.history.length ? <Panel><Empty>No completed exams yet. Your saved attempts will appear here.</Empty><Button onClick={exam.startNewConfig}>Prepare an exam</Button></Panel> : <div className="overflow-x-auto rounded-xl border border-line bg-panel"><table className="w-full text-left"><thead className="border-b border-line bg-soft text-xs text-muted"><tr><th className="p-4">Examination</th><th className="p-4">Result</th><th className="hidden p-4 md:table-cell">Started</th><th className="p-4"><span className="sr-only">Review</span></th></tr></thead><tbody className="divide-y divide-line">{exam.history.map(item=><tr key={item.session_id}><td className="p-4"><strong>{item.question_count} questions</strong><span className="block text-xs text-muted">{item.subjects.length?item.subjects.join(', '):'All subjects'}</span></td><td className="p-4"><span className="font-semibold tabular-nums">{item.exam_status==='in_progress'?'In progress':item.score?.percentage !== undefined?item.score.percentage+'%':'Unavailable'}</span><span className="block text-xs text-muted">{item.exam_status}</span></td><td className="hidden p-4 text-sm text-muted md:table-cell">{new Date(item.started_at).toLocaleDateString()}</td><td className="p-4">{item.exam_status!=='in_progress' && <Button tone="quiet" disabled={exam.busy} onClick={()=>void exam.openHistoryResults(item.session_id)}>Review<ArrowRight/></Button>}</td></tr>)}</tbody></table></div>}
+    {!exam.history.length ? <Panel><Empty>No completed exams yet. Your saved attempts will appear here.</Empty><Button onClick={exam.startNewConfig}>Prepare an exam</Button></Panel> : <div className="overflow-x-auto"><table className="w-full text-left text-xs sm:text-sm"><thead className="border-b border-line text-[11px] text-muted"><tr><th className="py-2 pr-4 font-normal">Examination</th><th className="py-2 pr-4 font-normal">Result</th><th className="hidden py-2 pr-4 font-normal md:table-cell">Started</th><th className="py-2"><span className="sr-only">Review</span></th></tr></thead><tbody className="divide-y divide-line">{exam.history.map(item=><tr key={item.session_id} className="transition-colors hover:text-muted"><td className="py-2.5 pr-4"><span className="font-medium">{item.question_count} questions</span><span className="block text-[11px] text-muted">{item.subjects.length?item.subjects.join(', '):'All subjects'}</span></td><td className="py-2.5 pr-4"><span className="font-normal tabular-nums">{item.exam_status==='in_progress'?'In progress':item.score?.percentage !== undefined?item.score.percentage+'%':'Unavailable'}</span><span className="block text-[11px] text-muted">{item.exam_status}</span></td><td className="hidden py-2.5 pr-4 text-xs text-muted md:table-cell">{new Date(item.started_at).toLocaleDateString()}</td><td className="py-2.5 text-right">{item.exam_status!=='in_progress' && <Button tone="quiet" disabled={exam.busy} onClick={()=>void exam.openHistoryResults(item.session_id)}>Review<ArrowRight/></Button>}</td></tr>)}</tbody></table></div>}
   </Page>;
 
   // RESULTS & REVIEW VIEW
@@ -54,8 +54,8 @@ export default function ExamPage() {
         }
       >
         <Notice onClose={() => exam.setError('')}>{exam.error}</Notice>
-        <div className="grid gap-8 lg:grid-cols-2">
-          <Panel>
+        <div className="feature-columns">
+          <Panel className="feature-column">
             <h2 className="text-base font-semibold">Score summary</h2>
             <p className="text-3xl font-semibold tabular-nums">
               <span className={passed ? 'text-good' : 'text-danger'}>
@@ -67,7 +67,7 @@ export default function ExamPage() {
               {passed ? 'Passed' : 'Needs review'}
             </p>
           </Panel>
-          <Panel>
+          <Panel className="feature-column">
             <h2 className="text-base font-semibold">Areas to review</h2>
             <ReviewAreas areas={weak_areas} recommendation={recommendation} />
           </Panel>
@@ -111,7 +111,7 @@ export default function ExamPage() {
                 })}
               </div>
               {q.rationale && (
-                <p className="rounded-xl bg-tint p-5 text-sm text-muted">
+                <p className="feature-highlight text-sm text-muted">
                   <strong className="text-ink">Rationale:</strong> {q.rationale}
                 </p>
               )}
@@ -134,12 +134,12 @@ export default function ExamPage() {
         title="Examination in progress"
         eyebrow="Focus / Timed attempt"
         actions={
-          <span
+            <span
             role="timer"
             aria-label="Time remaining"
-            className="sticky top-24 flex items-center gap-3 rounded-xl bg-ink px-5 py-3 text-xl font-semibold tabular-nums text-panel"
+            className="flex items-center gap-2 rounded-md bg-ink px-3 py-1.5 text-sm font-medium tabular-nums text-panel"
           >
-            <Timer size={18} />
+            <Timer size={15} />
             {formatTimer(exam.secondsRemaining)}
           </span>
         }
@@ -147,8 +147,8 @@ export default function ExamPage() {
         <Notice onClose={() => exam.setError('')}>{exam.error}</Notice>
         <p className="text-xs text-muted">Answers are saved as you work. The timer continues if you leave this page.</p>
         {current && (
-          <div className="learning-flow exam-attempt">
-            <Panel>
+          <div className="feature-columns exam-attempt">
+            <Panel className="feature-column">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="space-y-0.5">
                   <h2 className="font-semibold">
@@ -167,7 +167,7 @@ export default function ExamPage() {
                   {isFlagged ? 'Flagged' : 'Flag'}
                 </Button>
               </div>
-              <p className="py-5 text-xl font-medium leading-8">{current.question}</p>
+              <p className="py-2 text-base font-medium leading-6">{current.question}</p>
               <div className="space-y-2">
                 {CHOICES.map((key) => (
                   <Answer
@@ -209,9 +209,9 @@ export default function ExamPage() {
               </footer>
             </Panel>
 
-            <details open className="context-toolbar">
-              <summary className="font-semibold">Question navigator</summary>
-              <div className="grid grid-cols-5 gap-2">
+            <details open className="context-toolbar feature-column">
+              <summary className="eyebrow cursor-pointer">Question navigator</summary>
+              <div className="grid grid-cols-5 gap-1">
                 {questions.map((q, idx) => {
                   const chosen = exam.answers[q.id];
                   const marked = exam.flagged[q.id];
@@ -222,12 +222,12 @@ export default function ExamPage() {
                       aria-current={idx === exam.currentIndex ? 'step' : undefined}
                       aria-label={'Question '+(idx+1)+(chosen?', answered':', unanswered')+(marked?', flagged':'')}
                       onClick={() => exam.setCurrentIndex(idx)}
-                      className={`flex min-h-10 items-center justify-center gap-0.5 rounded-md border text-xs tabular-nums aria-current:outline-2 aria-current:outline-offset-[-2px] aria-current:outline-accent ${
+                      className={`flex min-h-8 items-center justify-center gap-0.5 rounded text-xs tabular-nums transition-colors aria-current:outline-1 aria-current:outline-accent ${
                         marked
-                          ? 'border-warn text-warn'
+                          ? 'bg-warn/15 text-warn'
                           : chosen
-                            ? 'border-transparent bg-tint text-accent'
-                            : 'border-line hover:bg-soft'
+                            ? 'bg-tint text-accent font-medium'
+                            : 'bg-soft/60 text-muted hover:text-ink'
                       }`}
                     >
                       {marked && <Flag size={10} />}
@@ -243,7 +243,7 @@ export default function ExamPage() {
                 onClick={() => setConfirmSubmit(true)}
               >
                 Finish &amp; submit
-              </Button><p className="text-xs text-muted">Filled: answered · Flag: revisit · Outline: current question</p>
+              </Button><p className="text-[11px] text-muted">Filled: answered · Flag: revisit · Outline: current question</p>
             </details>
           </div>
         )}
@@ -280,7 +280,7 @@ export default function ExamPage() {
     >
       <Notice onClose={() => exam.setError('')}>{exam.error}</Notice>
       {exam.error && !exam.catalog && <Button onClick={()=>void exam.reload()}>Retry examination bank</Button>}
-      <div className="grid items-start gap-7 lg:grid-cols-2"><Panel>
+      <div className="feature-columns"><Panel className="feature-column">
         <div className="space-y-1">
           <h2 className="text-base font-semibold">Configure your examination</h2>
           <p className="text-sm text-muted">
@@ -324,8 +324,10 @@ export default function ExamPage() {
 
         {exam.catalog && (
           <div className="space-y-2">
-            <span className="text-sm font-medium">Subjects (leave empty for all)</span>
-            <div className="flex flex-wrap gap-2">
+            <span className="text-[11px] font-normal uppercase tracking-[0.06em] text-muted">
+              Subjects (leave empty for all)
+            </span>
+            <div className="flex flex-wrap gap-x-3 gap-y-1.5">
               {exam.catalog.subjects.map((subject) => {
                 const active = exam.selectedSubjects.includes(subject.name);
                 return (
@@ -334,13 +336,16 @@ export default function ExamPage() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => exam.toggleSubject(subject.name)}
-                    className={`rounded-md border px-3 py-1.5 text-sm ${
+                    className={`rounded-none border-b-2 px-1 py-0.5 text-xs transition-colors ${
                       active
-                        ? 'border-accent bg-tint font-medium text-accent'
-                        : 'border-line hover:bg-soft'
+                        ? 'border-accent font-semibold text-accent'
+                        : 'border-transparent font-medium text-ink hover:text-muted'
                     }`}
                   >
-                    {subject.name} ({subject.count})
+                    {subject.name}{' '}
+                    <span className={active ? 'text-accent/80 font-normal' : 'text-muted font-normal'}>
+                      ({subject.count})
+                    </span>
                   </button>
                 );
               })}
@@ -350,8 +355,10 @@ export default function ExamPage() {
 
         {exam.availableTopics.length > 0 && (
           <div className="space-y-2">
-            <span className="text-sm font-medium">Topics (optional)</span>
-            <div className="flex flex-wrap gap-2">
+            <span className="text-[11px] font-normal uppercase tracking-[0.06em] text-muted">
+              Topics (optional)
+            </span>
+            <div className="flex flex-wrap gap-x-3 gap-y-1.5">
               {exam.availableTopics.map((topic) => {
                 const active = exam.selectedTopics.includes(topic);
                 return (
@@ -360,10 +367,10 @@ export default function ExamPage() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => exam.toggleTopic(topic)}
-                    className={`rounded-md border px-2.5 py-1 text-xs ${
+                    className={`rounded-none border-b-2 px-1 py-0.5 text-xs transition-colors ${
                       active
-                        ? 'border-accent bg-tint font-medium text-accent'
-                        : 'border-line text-muted hover:bg-soft'
+                        ? 'border-accent font-semibold text-accent'
+                        : 'border-transparent font-medium text-ink hover:text-muted'
                     }`}
                   >
                     {topic}
@@ -424,7 +431,7 @@ export default function ExamPage() {
           </div>
         )}
 
-      </Panel><aside className="context-toolbar"><p className="eyebrow">Your examination</p><dl className="divide-y divide-line"><div className="flex justify-between py-3"><dt>Questions</dt><dd className="font-semibold tabular-nums">{exam.questionCount}</dd></div><div className="flex justify-between py-3"><dt>Duration</dt><dd className="font-semibold">{exam.durationMinutes} minutes</dd></div><div className="py-3"><dt className="text-xs text-muted">Scope</dt><dd className="mt-1">{exam.selectedSubjects.length?exam.selectedSubjects.join(', '):'All subjects'}</dd></div>{exam.catalog && <div className="flex justify-between py-3"><dt>Passing score</dt><dd>{exam.catalog.passing_percentage}%</dd></div>}</dl><p className="text-sm text-muted">Once started, the timer runs continuously. Review flagged questions before submitting. Unanswered questions are marked incorrect.</p><Button className="w-full" tone="accent" disabled={exam.busy || !exam.catalog || exam.eligibleQuestionCount===0} onClick={()=>void exam.startExam()}>{exam.busy?'Starting exam…':'Start timed exam'}<ArrowRight/></Button><p className="text-xs text-muted">Questions are randomized without duplicates.</p></aside></div>
+      </Panel><aside className="context-toolbar feature-column"><p className="eyebrow">Your examination</p><dl className="divide-y divide-line"><div className="flex justify-between py-3"><dt>Questions</dt><dd className="font-semibold tabular-nums">{exam.questionCount}</dd></div><div className="flex justify-between py-3"><dt>Duration</dt><dd className="font-semibold">{exam.durationMinutes} minutes</dd></div><div className="py-3"><dt className="text-xs text-muted">Scope</dt><dd className="mt-1">{exam.selectedSubjects.length?exam.selectedSubjects.join(', '):'All subjects'}</dd></div>{exam.catalog && <div className="flex justify-between py-3"><dt>Passing score</dt><dd>{exam.catalog.passing_percentage}%</dd></div>}</dl><p className="text-sm text-muted">Once started, the timer runs continuously. Review flagged questions before submitting. Unanswered questions are marked incorrect.</p><Button className="w-full" tone="accent" disabled={exam.busy || !exam.catalog || exam.eligibleQuestionCount===0} onClick={()=>void exam.startExam()}>{exam.busy?'Starting exam…':'Start timed exam'}<ArrowRight/></Button><p className="text-xs text-muted">Questions are randomized without duplicates.</p></aside></div>
 
     </Page>
   );

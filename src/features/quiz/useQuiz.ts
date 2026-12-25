@@ -239,7 +239,7 @@ export const useQuiz = () => {
     if (limitReached && resetAt) {
       return `Resets at ${resetAt}`;
     }
-    return slotsRemaining === null ? 'Allowance unavailable' : `${slotsRemaining} / 5 left`;
+    return slotsRemaining === null ? 'Allowance unavailable' : `${slotsRemaining}/5 left`;
   };
 
   return {

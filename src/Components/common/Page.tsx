@@ -32,10 +32,10 @@ export function Page({
   );
 }
 
-export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function Panel({ children, className = '', framed = false }: { children: ReactNode; className?: string; framed?: boolean }) {
   return (
     <section
-      className={`work-surface space-y-4 ${className}`}
+      className={`${framed ? 'work-surface' : 'feature-section'} space-y-4 ${className}`}
     >
       {children}
     </section>

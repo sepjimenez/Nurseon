@@ -7,7 +7,7 @@ import { answerMatches, calculate, calculationKinds, conversions, defaultOptions
 
 function WorkedSolution({ result }: { result: CalculationResult }) {
   return (
-    <div className="space-y-3 rounded-md border border-line bg-tint p-4">
+    <div className="feature-highlight space-y-3">
       <h3 className="font-semibold">Worked solution</h3>
       <ol className="list-decimal space-y-2 pl-5 text-muted">
         {result.steps.map((step) => <li key={step} className="pl-1">{step}</li>)}
@@ -33,7 +33,7 @@ function Calculator({ kind }: { kind: CalculationKind }) {
   }
 
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-2"><Panel>
+    <div className="mx-auto w-full max-w-3xl space-y-5"><Panel>
       <div>
         <h2 className="text-lg font-semibold">Explore the mathematics</h2>
         <p className="text-muted">Enter fictional exercise quantities. Convert units first if your source quantities use different units.</p>
@@ -90,7 +90,7 @@ function Calculator({ kind }: { kind: CalculationKind }) {
         </div>
       </form>
       {error && <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-danger">{error}</p>}
-      </Panel><aside aria-live="polite" className="xl:sticky xl:top-28">{result ? <WorkedSolution result={result} /> : <div className="rounded-xl border border-dashed border-line p-7"><p className="eyebrow">Worked solution</p><h3 className="mt-3 font-display text-3xl">Follow every step.</h3><p className="mt-3 text-muted">Enter the exercise quantities and select Explain calculation to see the formula, unit cancellation, rounding rule, and answer.</p></div>}</aside></div>
+      </Panel><aside aria-live="polite" className="border-t border-line pt-4">{result ? <WorkedSolution result={result} /> : <div className="py-2"><p className="eyebrow">Worked solution</p><h3 className="mt-1 font-display text-lg font-normal">Follow every step.</h3><p className="mt-1 text-xs text-muted">Enter the exercise quantities and select Explain calculation to see the formula, unit cancellation, rounding rule, and answer.</p></div>}</aside></div>
   );
 }
 
@@ -149,9 +149,9 @@ export default function DosagePage() {
   const selected=calculationKinds.find(x=>x.id===kind);
   return <Page title="Dosage Calculator" eyebrow="Practice / Mathematics" description="Work through the units, understand the formula, and explain your answer." actions={<LinkButton tone="secondary" to={ROUTES.nursingCarePlan}>Care plans</LinkButton>}>
     <div className="dosage-notice"><strong>Education only — not for actual patient care</strong><p className="mt-1 text-sm text-muted">Use fictional quantities. This tool does not assess drug suitability, maximum doses, formulation, renal adjustments, or equipment. Actual care requires approved clinical systems, clinical references, institutional guidance, and appropriate independent verification.</p></div>
-    <div className="learning-flow">
-      <aside className="context-toolbar"><p className="eyebrow">Calculation topics</p><nav aria-label="Calculation topics">{calculationKinds.map((item,i)=><button className="rail-button" key={item.id} aria-pressed={kind===item.id} onClick={()=>{setKind(item.id);setIndex(0);}}><span className="text-xs">{String(i+1).padStart(2,'0')}</span>{item.label}</button>)}</nav><p className="border-t border-line pt-4 text-xs text-muted">Convert source quantities to the displayed units before calculating.</p></aside>
-      <section className="min-w-0 space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">{selected?.label}</h2><div className="flex gap-1 rounded-lg bg-soft p-1">{[['calculator','Explore'],['practice','Practice']].map(([id,label])=><Button key={id} tone={mode===id?'primary':'quiet'} aria-pressed={mode===id} onClick={()=>setMode(id)}>{label}</Button>)}</div></div><div className="border-y border-line py-4"><p className="eyebrow mb-2">Formula</p><p className="text-base font-medium">{selected?.formula}</p></div>
+    <div className="feature-columns">
+      <aside className="context-toolbar feature-column"><p className="eyebrow">Calculation topics</p><nav aria-label="Calculation topics">{calculationKinds.map((item,i)=><button className="rail-button" key={item.id} aria-pressed={kind===item.id} onClick={()=>{setKind(item.id);setIndex(0);}}><span className="text-xs">{String(i+1).padStart(2,'0')}</span>{item.label}</button>)}</nav><p className="border-t border-line pt-4 text-xs text-muted">Convert source quantities to the displayed units before calculating.</p></aside>
+      <section className="feature-column min-w-0 space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">{selected?.label}</h2><div className="flex gap-1 rounded-lg bg-soft p-1">{[['calculator','Explore'],['practice','Practice']].map(([id,label])=><Button key={id} tone={mode===id?'primary':'quiet'} aria-pressed={mode===id} onClick={()=>setMode(id)}>{label}</Button>)}</div></div><div className="border-y border-line py-4"><p className="eyebrow mb-2">Formula</p><p className="text-base font-medium">{selected?.formula}</p></div>
         {mode==='calculator'?<Calculator key={kind} kind={kind}/>:<><PracticeQuestion key={kind+'-'+index} kind={kind} index={index}/><nav className="flex gap-2" aria-label="Practice questions">{[0,1,2].map(i=><Button key={i} tone={i===index?'primary':'secondary'} aria-pressed={i===index} onClick={()=>setIndex(i)}>Question {i+1}</Button>)}</nav></>}
       </section>
     </div>

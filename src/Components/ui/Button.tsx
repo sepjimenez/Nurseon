@@ -2,16 +2,16 @@ import type { ComponentProps } from 'react';
 import { Link } from 'react-router-dom';
 
 const tones = {
-  primary: 'bg-accent text-accent-contrast enabled:hover:bg-accent/90',
-  secondary: 'border border-line bg-panel text-ink hover:bg-soft hover:text-ink',
-  quiet: 'text-muted hover:bg-tint hover:text-ink',
-  danger: 'border border-danger/40 bg-danger/10 text-danger hover:bg-danger/20',
-  inverse: 'bg-panel text-ink hover:bg-soft',
-  accent: 'bg-accent text-accent-contrast enabled:hover:bg-accent/90',
+  primary: 'bg-accent text-accent-contrast enabled:hover:opacity-80',
+  secondary: 'border border-line bg-panel text-ink enabled:hover:text-muted',
+  quiet: 'text-muted enabled:hover:text-ink',
+  danger: 'border border-danger/40 bg-danger/10 text-danger enabled:hover:opacity-80',
+  inverse: 'bg-panel text-ink enabled:hover:text-muted',
+  accent: 'bg-accent text-accent-contrast enabled:hover:opacity-80',
 };
 type Appearance = { tone?: keyof typeof tones; className?: string };
 function classes({ tone = 'primary', className = '' }: Appearance) {
-  return `inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-normal transition-colors disabled:opacity-55 sm:min-h-8 [&_svg]:size-4 ${tones[tone]} ${className}`;
+  return `inline-flex min-h-7 shrink-0 items-center justify-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-normal no-underline hover:no-underline transition-colors disabled:opacity-55 [&_svg]:size-3.5 ${tones[tone]} ${className}`;
 }
 
 export function Button({
@@ -37,7 +37,7 @@ export function IconButton({
       type="button"
       aria-label={label}
       title={label}
-      className={`inline-grid size-9 shrink-0 place-items-center rounded-lg hover:bg-tint disabled:opacity-50 sm:size-8 [&_svg]:size-4 ${className}`}
+      className={`inline-grid size-9 shrink-0 place-items-center text-muted transition-colors hover:text-ink disabled:opacity-50 sm:size-8 [&_svg]:size-4 ${className}`}
       {...props}
     />
   );

@@ -340,7 +340,7 @@ export const useNurseonAIChat = (uid: string) => {
     if (limitReached && resetAt) {
       return `Resets at ${resetAt}`;
     }
-    return `${askLimit !== null ? askLimit : 5} / 5`;
+    return `${askLimit !== null ? askLimit : 5}/5 left`;
   };
 
   const sortedSessions = [...historySessions].sort((a, b) => {

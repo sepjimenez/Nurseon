@@ -9,8 +9,8 @@ import { BODY_REGIONS } from './bodyRegions';
 type Lab = ReturnType<typeof useAnatomyLab>;
 function BodyMap({ lab }: { lab: Lab }) {
   return (
-    <section aria-label="Interactive body map" className="anatomy-map work-surface space-y-5">
-      <div className="flex flex-wrap items-center justify-center gap-1">
+    <section aria-label="Interactive body map" className="anatomy-map feature-column space-y-3">
+      <div className="flex flex-wrap items-center justify-center gap-1 text-xs">
         <IconButton label="Zoom out" disabled={lab.zoom <= 0.6} onClick={lab.zoomOut}>
           <Minus />
         </IconButton>
@@ -89,23 +89,25 @@ function BodyMap({ lab }: { lab: Lab }) {
           })}
         </svg>
       </div>
-      <p className="text-sm text-muted">Front view. Left and right refer to the person's anatomical sides.</p>
-      <Button aria-pressed={lab.selectedRegionId === 'back'} onClick={() => lab.selectRegion('back')}>Explore back and spine</Button>
-      <h2 className="font-semibold">Highlight body systems</h2>
-      <div className="flex flex-wrap justify-center gap-2">
-        {lab.layers.map((layer) => (
-          <button
-            key={layer.id}
-            aria-pressed={lab.activeLayers.includes(layer.id)}
-            data-system={layer.id}
-            className="anatomy-system-toggle"
-            onClick={() => lab.toggleLayer(layer.id)}
-          >
-            <span className="anatomy-system-dot" aria-hidden="true"/>
-            {layer.name}
-            {lab.activeLayers.includes(layer.id) && <Check size={13} aria-hidden="true"/>}
-          </button>
-        ))}
+      <p className="text-xs text-muted">Front view. Left and right refer to the person's anatomical sides.</p>
+      <Button tone="quiet" aria-pressed={lab.selectedRegionId === 'back'} onClick={() => lab.selectRegion('back')}>Explore back and spine</Button>
+      <div className="feature-divider space-y-2 pt-3">
+        <p className="eyebrow">Highlight body systems</p>
+        <div className="flex flex-wrap justify-center gap-1">
+          {lab.layers.map((layer) => (
+            <button
+              key={layer.id}
+              aria-pressed={lab.activeLayers.includes(layer.id)}
+              data-system={layer.id}
+              className="anatomy-system-toggle"
+              onClick={() => lab.toggleLayer(layer.id)}
+            >
+              <span className="anatomy-system-dot" aria-hidden="true"/>
+              {layer.name}
+              {lab.activeLayers.includes(layer.id) && <Check size={12} aria-hidden="true"/>}
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -119,15 +121,15 @@ function Structures({
   select: (item: StructureSummary) => void;
 }) {
   return (
-    <div className="structure-grid">
+    <div className="divide-y divide-line">
       {items.map((s) => (
         <button
           key={s.id}
           onClick={() => select(s)}
-          className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3 text-left hover:bg-soft"
+          className="flex min-h-8 w-full flex-wrap items-center justify-between gap-2 px-1 py-2 text-left text-xs transition-colors hover:text-muted sm:text-sm"
         >
-          <span className="font-medium">{s.name}</span>
-          <span className="text-xs text-muted">{s.category}</span>
+          <span className="font-normal text-ink">{s.name}</span>
+          <span className="text-[11px] text-muted">{s.category}</span>
         </button>
       ))}
     </div>
@@ -144,9 +146,9 @@ function AnatomyDetails({ lab }: { lab: Lab }) {
       </Empty>
     );
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between">
-        <h2 className="text-lg font-semibold">{s?.name || lab.activeRegion?.label || 'Region'}</h2>
+    <div className="space-y-3 text-sm">
+      <div className="flex items-start justify-between gap-2">
+        <h2 className="text-base font-medium">{s?.name || lab.activeRegion?.label || 'Region'}</h2>
         <IconButton label="Clear selection" onClick={lab.resetExplorer}>
           <X />
         </IconButton>
@@ -259,9 +261,9 @@ export default function AnatomyPage() {
             {lab.regions.map(region => <button className="rail-button" key={region.id} aria-pressed={lab.selectedRegionId === region.id} onClick={() => lab.selectRegion(region.id)}>{region.label}</button>)}
           </nav>
         </section>
-      <div className="anatomy-workbench">
+      <div className="anatomy-workbench feature-columns">
         <BodyMap lab={lab} />
-        <section aria-label="Structure inspector" className="work-surface anatomy-inspector" aria-live="polite">
+        <section aria-label="Structure inspector" className="anatomy-inspector feature-column" aria-live="polite">
           <p className="eyebrow mb-5">Structure inspector</p>
           <AnatomyDetails lab={lab} />
         </section>
